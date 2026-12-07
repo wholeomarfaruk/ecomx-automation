@@ -77,7 +77,7 @@ class SectionSchema
                 ['key' => 'linkLabel', 'label' => 'Link label', 'type' => 'text', 'placeholder' => 'Read all reviews →'],
             ],
             'why-faq' => [
-                ['key' => 'kicker', 'label' => 'Kicker text', 'type' => 'text', 'placeholder' => 'Why Seldom Fashion'],
+                ['key' => 'kicker', 'label' => 'Kicker text', 'type' => 'text', 'placeholder' => 'Why ' . Brand::name()],
                 ['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'placeholder' => 'Made rarely. Made well. Made for Bangladesh.'],
                 ['key' => 'description', 'label' => 'Description', 'type' => 'text', 'placeholder' => "Since 2021 we've designed and finished every piece in our Dhaka atelier…"],
                 ['key' => 'stats', 'label' => 'Trust Stats', 'type' => 'stat_list'],
@@ -87,7 +87,7 @@ class SectionSchema
             // config-only 'footer' page, so it gets an editor without being a
             // real storefront page. Empty field → the built-in default text.
             'footer' => [
-                ['key' => 'newsletterKicker', 'label' => 'Newsletter — small title', 'type' => 'text', 'placeholder' => 'The Seldom Letter'],
+                ['key' => 'newsletterKicker', 'label' => 'Newsletter — small title', 'type' => 'text', 'placeholder' => 'The ' . Brand::name() . ' Letter'],
                 ['key' => 'newsletterHeading', 'label' => 'Newsletter — heading', 'type' => 'text', 'placeholder' => 'Rarely in your inbox. Always worth opening.'],
                 ['key' => 'newsletterText', 'label' => 'Newsletter — text', 'type' => 'text', 'placeholder' => 'New collections, private previews and styling notes — twice a month, nothing more.'],
                 ['key' => 'about', 'label' => 'Brand description (under the logo)', 'type' => 'text', 'placeholder' => 'Considered clothing, made rarely and made well. Designed in Dhaka, Bangladesh.'],

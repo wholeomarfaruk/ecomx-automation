@@ -59,7 +59,7 @@ class Product extends Component
      */
     private function buildSeo(ProductModel $p): void
     {
-        $siteName = \App\Models\Setting::get('site_name', 'Seldom Fashion') ?: 'Seldom Fashion';
+        $siteName = \App\Support\EcomxFashion3d\Brand::name();
 
         $this->pageTitle = trim((string) $p->meta_title) ?: "{$p->name} — {$siteName}";
         $this->pageMetaDescription = trim((string) $p->meta_description)

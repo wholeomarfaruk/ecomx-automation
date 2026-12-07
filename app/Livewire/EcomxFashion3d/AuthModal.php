@@ -486,7 +486,7 @@ class AuthModal extends Component
             return;
         }
 
-        $host = parse_url(config('app.url'), PHP_URL_HOST) ?: 'seldomfashion.local';
+        $host = parse_url(config('app.url'), PHP_URL_HOST) ?: 'localhost';
 
         [$firstName, $lastName] = array_pad(explode(' ', trim($this->registerName), 2), 2, null);
 

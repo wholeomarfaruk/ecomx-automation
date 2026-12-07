@@ -158,7 +158,7 @@ class Shop extends Component
         $items = $this->items;
         $total = $this->total;
 
-        $siteName = \App\Models\Setting::get('site_name', 'Seldom Fashion') ?: 'Seldom Fashion';
+        $siteName = \App\Support\EcomxFashion3d\Brand::name();
 
         return view('ecomx-fashion3d.livewire.shop', [
             'items' => $items->map(fn (Product $p) => $this->mapProduct($p))->all(),

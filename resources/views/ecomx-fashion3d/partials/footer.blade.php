@@ -27,14 +27,14 @@
     } catch (\Throwable $e) {
         $footerLogoUrl = null;
     }
-    $footerSiteName = \App\Models\Setting::get('site_name', 'Seldom Fashion') ?: 'Seldom Fashion';
-    $footerCopyright = $ft('copyright', $footerSiteName . ' · ' . config('ecomx-fashion3d.domain'));
+    $footerSiteName = \App\Support\EcomxFashion3d\Brand::name();
+    $footerCopyright = $ft('copyright', $footerSiteName . ' · ' . \App\Support\EcomxFashion3d\Brand::domain());
 @endphp
 <footer class="footer">
     <div class="container">
         <div class="newsletter" x-data="{ email:'', sent:false }">
             <div style="max-width:440px">
-                <p class="kicker" style="color:var(--ac3)">{{ $ft('newsletterKicker', 'The Seldom Letter') }}</p>
+                <p class="kicker" style="color:var(--ac3)">{{ $ft('newsletterKicker', 'The ' . $footerSiteName . ' Letter') }}</p>
                 <h3>{{ $ft('newsletterHeading', 'Rarely in your inbox. Always worth opening.') }}</h3>
                 <p style="color:rgba(var(--sec-rgb),.65);font-size:13.5px;margin:10px 0 0">{{ $ft('newsletterText', 'New collections, private previews and styling notes — twice a month, nothing more.') }}</p>
             </div>
@@ -52,7 +52,8 @@
                         <img src="{{ $footerLogoUrl }}" alt="{{ $footerSiteName }}" class="footer__logo" height="46">
                     </a>
                 @else
-                    <p class="brand__name" style="margin-bottom:12px">SELDOM <span style="color:var(--ac2)">FASHION</span></p>
+                    @php($footerMark = \App\Support\EcomxFashion3d\Brand::wordmark())
+                    <p class="brand__name" style="margin-bottom:12px">{{ $footerMark['name'] }}@if($footerMark['sub']) <span style="color:var(--ac2)">{{ implode('', $footerMark['sub']) }}</span>@endif</p>
                 @endif
                 <p class="muted" style="font-size:12.5px;line-height:1.7;max-width:240px">{{ $ft('about', 'Considered clothing, made rarely and made well. Designed in Dhaka, Bangladesh.') }}</p>
             </div>

@@ -1,4 +1,4 @@
-<section class="container section" aria-label="Why Seldom Fashion loading">
+<section class="container section" aria-label="Why {{ \App\Support\EcomxFashion3d\Brand::name() }} loading">
     <div class="faq">
         <div style="display:flex;flex-direction:column;gap:24px">
             <div class="skel skel--text" style="width:70%;height:36px"></div>

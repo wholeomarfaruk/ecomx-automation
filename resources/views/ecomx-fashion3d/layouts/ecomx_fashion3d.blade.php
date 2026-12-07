@@ -3,7 +3,7 @@
     // through this layout can override $title / $metaDescription / $metaImage
     // by passing them to ->layout('...', [...]) from its render() method —
     // see Home/Shop/Category/Product for per-page and per-product overrides.
-    $siteName = \App\Models\Setting::get('site_name', 'Seldom Fashion') ?: 'Seldom Fashion';
+    $siteName = \App\Support\EcomxFashion3d\Brand::name();
     $siteTagline = \App\Models\Setting::get('site_tagline', 'Premium clothing, made in Bangladesh') ?: 'Premium clothing, made in Bangladesh';
     $defaultTitle = "{$siteName} — {$siteTagline}";
     $defaultDescription = 'Considered clothing, made rarely and made well. Designed in Dhaka, Bangladesh.';

@@ -169,7 +169,7 @@ class Category extends Component
         $total = $this->total;
         $category = $this->category;
 
-        $siteName = \App\Models\Setting::get('site_name', 'Seldom Fashion') ?: 'Seldom Fashion';
+        $siteName = \App\Support\EcomxFashion3d\Brand::name();
 
         $title = $category?->meta_title
             ?: ($category?->name ? "{$category->name} — {$siteName}" : "Shop — {$siteName}");

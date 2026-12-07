@@ -274,7 +274,7 @@ class Reviews extends Component
 
     public function render()
     {
-        $siteName = \App\Models\Setting::get('site_name', 'Seldom Fashion') ?: 'Seldom Fashion';
+        $siteName = \App\Support\EcomxFashion3d\Brand::name();
 
         return view('ecomx-fashion3d.livewire.reviews', $this->listing())
             ->layout('ecomx-fashion3d.layouts.ecomx_fashion3d', ['title' => "Customer reviews — {$siteName}"]);

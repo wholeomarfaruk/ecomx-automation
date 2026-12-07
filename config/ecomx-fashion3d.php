@@ -5,8 +5,8 @@ return [
     // and the theme's identity in resources/{theme}/theme.json.
     'active_theme' => 'ecomx-anyniche',
 
-    'brand' => 'Seldom Fashion',
-    'domain' => 'seldomfashion.com',
+    // Fallback store name when Site Settings has no site_name (see Brand::name()).
+    'brand' => '3D Fashion',
     'phone' => '+8801700000000',
     'unsplash' => 'https://images.unsplash.com/',
     'palettes' => ['terracotta','rust','midnight','coral','peach','blush','sage','olive','wine','slate'],

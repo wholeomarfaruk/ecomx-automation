@@ -22,8 +22,17 @@
     } catch (\Throwable $e) {
         $brandMarkUrl = null;
     }
-    $brandMarkUrl ??= asset('frontend/img/seldom-rounded.png');
-    $siteName = \App\Models\Setting::get('site_name', 'Seldom Fashion') ?: 'Seldom Fashion';
+    // No symbol logo set → fall back to the site favicon, else no mark at all
+    // (never another store's bundled logo).
+    if (! $brandMarkUrl) {
+        try {
+            $brandMarkUrl = ($faviconId = \App\Models\Setting::get('site_favicon')) ? file_path($faviconId) : null;
+        } catch (\Throwable $e) {
+            $brandMarkUrl = null;
+        }
+    }
+    $brandWordmark = \App\Support\EcomxFashion3d\Brand::wordmark();
+    $siteName = \App\Support\EcomxFashion3d\Brand::name();
 
     // Full (horizontal) logo — Admin > Site Settings > Branding > "Logo
     // (Normal)". When set it replaces the mark + wordmark entirely; when
@@ -104,10 +113,14 @@
                 @if($brandLogoUrl)
                     <img src="{{ $brandLogoUrl }}" alt="{{ $siteName }}" class="brand__logo" height="42">
                 @else
-                    <img src="{{ $brandMarkUrl }}" alt="{{ $siteName }}" class="brand__mark">
+                    @if($brandMarkUrl)
+                        <img src="{{ $brandMarkUrl }}" alt="{{ $siteName }}" class="brand__mark">
+                    @endif
                     <span class="brand__text">
-                        <span class="brand__name">SELDOM</span>
-                        <span class="brand__sub" aria-hidden="true"><span>F</span><span>A</span><span>S</span><span>H</span><span>I</span><span>O</span><span>N</span></span>
+                        <span class="brand__name">{{ $brandWordmark['name'] }}</span>
+                        @if($brandWordmark['sub'])
+                            <span class="brand__sub" aria-hidden="true">@foreach($brandWordmark['sub'] as $ch)<span>{{ $ch }}</span>@endforeach</span>
+                        @endif
                     </span>
                 @endif
             </a>
@@ -208,7 +221,9 @@
                         @if($brandLogoUrl)
                             <img src="{{ $brandLogoUrl }}" alt="{{ $siteName }}" class="brand__logo" height="42">
                         @else
-                            <img src="{{ $brandMarkUrl }}" alt="{{ $siteName }}" class="brand__mark">
+                            @if($brandMarkUrl)
+                                <img src="{{ $brandMarkUrl }}" alt="{{ $siteName }}" class="brand__mark">
+                            @endif
                             <span class="brand__name">{{ $siteName }}</span>
                         @endif
                     </span>

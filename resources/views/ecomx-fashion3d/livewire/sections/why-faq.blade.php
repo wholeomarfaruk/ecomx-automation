@@ -1,4 +1,4 @@
-<section class="container section" aria-label="Why Seldom Fashion">
+<section class="container section" aria-label="Why {{ \App\Support\EcomxFashion3d\Brand::name() }}">
     <div class="faq" x-data="{ open:0 }">
         <div style="display:flex;flex-direction:column;gap:24px">
             <div>

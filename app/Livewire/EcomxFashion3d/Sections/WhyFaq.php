@@ -2,6 +2,7 @@
 
 namespace App\Livewire\EcomxFashion3d\Sections;
 
+use App\Support\EcomxFashion3d\Brand;
 use App\Support\EcomxFashion3d\Catalog;
 use App\Support\EcomxFashion3d\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
@@ -10,11 +11,10 @@ use Livewire\Component;
 #[Lazy]
 class WhyFaq extends Component
 {
-    protected const DEFAULT_KICKER = 'Why Seldom Fashion';
     protected const DEFAULT_HEADING = 'Made rarely. Made well. Made for Bangladesh.';
     protected const DEFAULT_DESCRIPTION = "Since 2021 we've designed and finished every piece in our Dhaka atelier — Italian wool, pure silk and premium cotton, in small batches. Over 40,000 customers across all 64 districts trust us.";
 
-    public string $kicker = self::DEFAULT_KICKER;
+    public string $kicker = '';
     public string $heading = self::DEFAULT_HEADING;
     public string $description = self::DEFAULT_DESCRIPTION;
     public array $stats = [];
@@ -27,7 +27,7 @@ class WhyFaq extends Component
     {
         $config = PageSectionConfigRegistry::find($this->page, 'why-faq')
             ?? PageSectionConfigRegistry::find('home', 'why-faq');
-        $this->kicker = $config['kicker'] ?? '' ?: static::DEFAULT_KICKER;
+        $this->kicker = $config['kicker'] ?? '' ?: 'Why ' . Brand::name();
         $this->heading = $config['heading'] ?? '' ?: static::DEFAULT_HEADING;
         $this->description = $config['description'] ?? '' ?: static::DEFAULT_DESCRIPTION;
 

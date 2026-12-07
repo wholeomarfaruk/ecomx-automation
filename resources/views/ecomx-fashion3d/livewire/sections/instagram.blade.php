@@ -1,5 +1,5 @@
 <section class="container section" aria-label="Instagram gallery">
-    <x-fashion3d::section-head title="@seldomfashion" :link="route('ecomx-fashion3d.home')" link-label="Follow us →" />
+    <x-fashion3d::section-head :title="\App\Support\EcomxFashion3d\Brand::instagramHandle()" :link="\App\Support\EcomxFashion3d\Brand::instagramUrl() ?? route('ecomx-fashion3d.home')" link-label="Follow us →" />
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px">
         @foreach($instagram as $g)
             <a href="{{ route('ecomx-fashion3d.home') }}" class="cat-card reveal" style="aspect-ratio:1">

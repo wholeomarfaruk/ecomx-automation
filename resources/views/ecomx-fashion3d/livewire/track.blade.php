@@ -146,7 +146,7 @@
 
         <div class="track__otp">
             <p style="font-size:15px;font-weight:600;margin-bottom:6px">Sign in to see all your orders</p>
-            <p class="muted" style="font-size:12.5px;margin-bottom:18px">Track everything in one place with a Seldom account.</p>
+            <p class="muted" style="font-size:12.5px;margin-bottom:18px">Track everything in one place with a {{ \App\Support\EcomxFashion3d\Brand::name() }} account.</p>
             <button class="btn btn--outline btn--pill btn--block" x-data @click="$store.ui.authOpen=true">Sign in</button>
         </div>
     @endauth

@@ -3,7 +3,7 @@
 namespace App\Support\EcomxFashion3d;
 
 /**
- * Seldom Fashion — demo catalogue data.
+ * 3D Fashion — demo catalogue data.
  * Swap these arrays for Eloquent models when wiring a real backend.
  */
 class Catalog
@@ -48,7 +48,7 @@ class Catalog
             ['id'=>1,'name'=>'Nusrat Jahan','handle'=>'@nusrat.j','avatar'=>'photo-1494790108377-be9c29b29330','rating'=>5,'date'=>'Jul 12, 2026','verified'=>true,'helpful'=>48,'product'=>'Sculpted Wool Coat','video'=>false,'img'=>'photo-1483985988355-763728e1935b','text'=>'The tailoring is unreal for this price point. Shoulders sit perfectly, and the camel shade goes with everything I own.'],
             ['id'=>2,'name'=>'Tasnim Chowdhury','handle'=>'@tasnim.c','avatar'=>'photo-1438761681033-6461ffad8d80','rating'=>5,'date'=>'Jul 8, 2026','verified'=>true,'helpful'=>36,'product'=>'Silk Slip Dress','video'=>true,'img'=>'photo-1515372039744-b8f02a3ae446','text'=>'Wore it to a wedding in Sylhet — the silk drapes beautifully and did not wrinkle once. Full look in the video.'],
             ['id'=>3,'name'=>'Farhan Ahmed','handle'=>'@farhan.a','avatar'=>'photo-1500648767791-00dcc994a43e','rating'=>4,'date'=>'Jun 30, 2026','verified'=>true,'helpful'=>21,'product'=>'Cotton Oxford Shirt','video'=>false,'img'=>'photo-1552374196-c4e7ffc6e126','text'=>'Crisp, structured, washes well. Size up if you are between sizes — I am wearing the M here.'],
-            ['id'=>4,'name'=>'Ayesha Karim','handle'=>'@ayesha.wears','avatar'=>'photo-1517841905240-472988babdf9','rating'=>5,'date'=>'Jun 24, 2026','verified'=>true,'helpful'=>63,'product'=>'Structured Blazer','video'=>true,'img'=>'photo-1509631179647-0177331693ae','text'=>'Third piece from Seldom Fashion and the consistency is what keeps me coming back. Office-to-dinner perfect.'],
+            ['id'=>4,'name'=>'Ayesha Karim','handle'=>'@ayesha.wears','avatar'=>'photo-1517841905240-472988babdf9','rating'=>5,'date'=>'Jun 24, 2026','verified'=>true,'helpful'=>63,'product'=>'Structured Blazer','video'=>true,'img'=>'photo-1509631179647-0177331693ae','text'=>'Third piece from '.Brand::name().' and the consistency is what keeps me coming back. Office-to-dinner perfect.'],
             ['id'=>5,'name'=>'Sadia Islam','handle'=>'@sadia.i','avatar'=>'photo-1524250502761-1ac6f2e30d43','rating'=>5,'date'=>'Jun 18, 2026','verified'=>false,'helpful'=>12,'product'=>'Pleated Midi Skirt','video'=>false,'img'=>'photo-1524504388940-b1c1722653e1','text'=>'The pleats hold their shape all day. Paired with the cashmere crew it is my entire autumn uniform.'],
             ['id'=>6,'name'=>'Tanvir Hasan','handle'=>'@t.hasan','avatar'=>'photo-1506794778202-cad84cf45f1d','rating'=>4,'date'=>'Jun 11, 2026','verified'=>true,'helpful'=>17,'product'=>'Raw Denim Jean','video'=>false,'img'=>'photo-1566174053879-31528523f8ae','text'=>'Heavyweight denim that breaks in beautifully. Runs slightly long — I had mine hemmed.'],
             ['id'=>7,'name'=>'Mehnaz Rahman','handle'=>'@mehnazr','avatar'=>'photo-1534528741775-53994a69daeb','rating'=>5,'date'=>'Jun 3, 2026','verified'=>true,'helpful'=>29,'product'=>'Leather City Tote','video'=>false,'img'=>'photo-1548036328-c9fa89d128fa','text'=>'Fits a 13-inch laptop, smells like a proper leather workshop, and the hardware feels substantial. Zero regrets.'],

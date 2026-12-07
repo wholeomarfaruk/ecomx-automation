@@ -27,7 +27,7 @@
 
     @if ($placed)
         @php
-        $siteName = \App\Models\Setting::get('site_name', 'Seldom Fashion') ?: 'Seldom Fashion';
+        $siteName = \App\Support\EcomxFashion3d\Brand::name();
         @endphp
         <div class="checkout__success">
             <div class="checkout__success-head">
