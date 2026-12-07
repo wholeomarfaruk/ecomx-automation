@@ -223,7 +223,7 @@ class Order extends Model
     public function websiteTrackingUrl(): ?string
     {
         $phone = $this->customer?->phone;
-        $route = collect(['ecomx-fashion.track', 'ecomx-anyniche.track'])->first(fn ($name) => Route::has($name));
+        $route = collect(['ecomx-fashion.track', 'ecomx-fashion3d.track', 'ecomx-anyniche.track'])->first(fn ($name) => Route::has($name));
 
         if (! $phone || ! $route) {
             return null;

@@ -82,12 +82,7 @@
   },
   "resources/ecomx-anyniche/scss/app.scss": {
     "file": "assets/app-DkEI3_V9.css",
-    "src": "resources/ecomx-anyniche/scss/app.scss",
-    "isEntry": true,
-    "name": "app",
-    "names": [
-      "app.css"
-    ]
+    "src": "resources/ecomx-anyniche/scss/app.scss"
   },
   "resources/ecomx-fashion/js/app.js": {
     "file": "assets/app-Bg4-Wqkk.js",
@@ -104,6 +99,27 @@
   "resources/ecomx-fashion/scss/app.scss": {
     "file": "assets/app-DdjbQ6IW.css",
     "src": "resources/ecomx-fashion/scss/app.scss"
+  },
+  "resources/ecomx-fashion3d/js/app.js": {
+    "file": "assets/app-D9oqPRvL.js",
+    "name": "app",
+    "src": "resources/ecomx-fashion3d/js/app.js",
+    "isEntry": true,
+    "imports": [
+      "_fancybox-D7x6Cxtm.js"
+    ],
+    "css": [
+      "assets/navigation-C0WW7OKH.css"
+    ]
+  },
+  "resources/ecomx-fashion3d/scss/app.scss": {
+    "file": "assets/app-C2rKNGtv.css",
+    "src": "resources/ecomx-fashion3d/scss/app.scss",
+    "isEntry": true,
+    "name": "app",
+    "names": [
+      "app.css"
+    ]
   },
   "resources/js/admin.js": {
     "file": "assets/admin-Bp3gOOkA.js",

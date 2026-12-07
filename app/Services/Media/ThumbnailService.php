@@ -46,6 +46,12 @@ class ThumbnailService
             return;
         }
 
+        // SVG is vector — it already scales to any size, and GD can't read
+        // it. No thumbnail; file_path() falls back to the original.
+        if (strtolower((string) $file->extension) === 'svg') {
+            return;
+        }
+
         $original = $file->items()->where('type', 'original')->first();
 
         if (! $original || ! Storage::disk('public')->exists($original->path)) {

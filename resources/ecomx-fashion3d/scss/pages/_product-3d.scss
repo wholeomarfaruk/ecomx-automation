@@ -1,0 +1,247 @@
+@use '../base/variables' as *;
+
+// 3D stage product hero — product-gallery-buy-box.blade.php + stage3d (app.js).
+// The hero is tinted from the picked colour (or the image): stage3d writes
+// the --p3-* colours below as inline vars and sets data-tone (light/dark) for
+// ink contrast. Registered with @property so the tint glides between colours
+// instead of snapping (browsers without @property just snap).
+
+@property --p3-hi { syntax: '<color>'; inherits: true; initial-value: #ecebe8; }
+@property --p3-mid { syntax: '<color>'; inherits: true; initial-value: #cfccc6; }
+@property --p3-lo { syntax: '<color>'; inherits: true; initial-value: #a8a49d; }
+@property --p3-ink { syntax: '<color>'; inherits: true; initial-value: #141414; }
+@property --p3-btn { syntax: '<color>'; inherits: true; initial-value: #141414; }
+
+$ease-out: cubic-bezier(.2, .75, .15, 1);
+
+.p3d{
+  --p3-ink-soft: color-mix(in srgb, var(--p3-ink) 72%, transparent);
+  --p3-line: color-mix(in srgb, var(--p3-ink) 16%, transparent);
+  --p3-rail: rgba(0, 0, 0, .07);
+  --p3-glass: rgba(255, 255, 255, .28);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--p3-ink);
+  background:
+    radial-gradient(80% 60% at 64% 36%, var(--p3-hi) 0%, transparent 62%),
+    linear-gradient(165deg, var(--p3-mid) 0%, var(--p3-lo) 100%);
+  transition: --p3-hi .8s ease, --p3-mid .8s ease, --p3-lo .8s ease, --p3-ink .5s ease, --p3-btn .6s ease;
+}
+.p3d[data-tone="dark"]{ --p3-rail: rgba(0, 0, 0, .13); --p3-glass: rgba(255, 255, 255, .16); }
+
+// --- Grid -------------------------------------------------------------------
+// Phone (the reference design): rail flush left, everything else stacked in
+// the right column. Desktop: rail | stage | title + buy box.
+.p3d__inner{
+  max-width: $maxw;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: clamp(92px, 28vw, 136px) minmax(0, 1fr);
+  grid-template-areas: "rail head" "rail stage" "rail info";
+  grid-template-rows: auto auto 1fr;
+  column-gap: clamp(12px, 3.4vw, 20px);
+  padding: 0 $gutter 28px 0;
+}
+.p3d--norail .p3d__inner{ grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "stage" "info"; padding-left: $gutter; }
+
+@include desktop{
+  .p3d__inner{
+    grid-template-columns: 150px minmax(0, 1.2fr) minmax(320px, .9fr);
+    grid-template-areas: "rail stage head" "rail stage info";
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(24px, 3vw, 56px);
+    padding: 32px $gutter 48px;
+  }
+  .p3d--norail .p3d__inner{ grid-template-columns: minmax(0, 1.2fr) minmax(320px, .9fr); grid-template-areas: "stage head" "stage info"; }
+}
+
+// --- Rail -------------------------------------------------------------------
+// The list is absolutely positioned so the rail never makes the hero taller
+// than its content — it just scrolls when there are many colours.
+.p3d__rail{ grid-area: rail; position: relative; background: var(--p3-rail); min-height: 100%; margin-bottom: -28px; } // phone: run the strip through the hero's bottom padding
+@include desktop{ .p3d__rail{ border-radius: 24px; margin-bottom: 0; } }
+.p3d__rail-list{
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; gap: 18px;
+  padding: 18px 10px 24px;
+  overflow-y: auto; overscroll-behavior: contain;
+  perspective: 700px;
+}
+@include desktop{ .p3d__rail-list{ padding: 18px 16px; } }
+.p3d__rail-item{
+  flex: none; position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
+  max-height: 260px; transform-style: preserve-3d;
+  transition: opacity .45s ease, max-height .5s $ease-out, margin .5s $ease-out, transform .5s $ease-out;
+}
+.p3d__rail-img{
+  position: relative; width: 100%; aspect-ratio: 4 / 5;
+  border-radius: 14px; overflow: hidden;
+  background: rgba(255, 255, 255, .16);
+  transform: rotateY(16deg); transform-origin: left center;
+  box-shadow: 0 16px 24px -16px rgba(0, 0, 0, .5);
+  transition: transform .45s $ease-out, box-shadow .45s $ease-out;
+}
+.p3d__rail-img img{ width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.p3d__rail-play{ position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.p3d__rail-dot{ position: absolute; top: 7px; right: 7px; width: 12px; height: 12px; border-radius: 999px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+.p3d__rail-label{ font-size: 11.5px; font-weight: 500; line-height: 1.25; text-align: center; color: var(--p3-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.p3d__rail-sold{ font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--p3-ink-soft); }
+.p3d__rail-item.is-soldout .p3d__rail-img{ opacity: .55; }
+@media (hover: hover){
+  .p3d__rail-item:hover .p3d__rail-img{ transform: rotateY(0) translateZ(26px) scale(1.04); box-shadow: 0 24px 32px -18px rgba(0, 0, 0, .55); }
+}
+.p3d__rail-item:focus-visible{ outline: 2px solid var(--p3-ink); outline-offset: 4px; border-radius: 14px; }
+// The picked item leaves the rail — it's the one on the stage.
+.p3d__rail-item.is-active{ opacity: 0; max-height: 0; margin-bottom: -18px; transform: translateX(45%) scale(.7); pointer-events: none; }
+
+// --- Title ------------------------------------------------------------------
+.p3d__head{ grid-area: head; min-width: 0; padding-top: 18px; }
+@include desktop{ .p3d__head{ padding-top: 24px; } }
+.p3d__crumbs{ display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; font-size: 11.5px; color: var(--p3-ink-soft); }
+.p3d__crumbs a{ color: inherit; }
+.p3d__crumbs a:hover{ color: var(--p3-ink); }
+.p3d__title{ margin: 0; font-family: $font-head; font-weight: 500; font-size: clamp(26px, 4.2vw, 46px); line-height: 1.08; letter-spacing: -.01em; color: var(--p3-ink); }
+.p3d__variant{ display: inline-flex; align-items: center; gap: 7px; margin: 10px 0 0; padding: 5px 12px 5px 8px; border-radius: 999px; background: var(--p3-glass); border: 1px solid var(--p3-line); font-size: 12px; font-weight: 600; }
+.p3d__variant-dot{ width: 10px; height: 10px; border-radius: 999px; background: var(--p3-swatch, var(--p3-mid)); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+
+// --- Stage ------------------------------------------------------------------
+// scene (perspective) > tilt (pointer / drag) > card (enter / exit, Web
+// Animations in stage3d) > float (idle bob) > media. Each layer owns one
+// transform, so none of them fight.
+.p3d__stagewrap{ grid-area: stage; position: relative; min-width: 0; margin-top: 10px; }
+@include desktop{ .p3d__stagewrap{ margin-top: 0; } }
+.p3d__stage{
+  position: relative; width: 100%; aspect-ratio: 4 / 5; max-height: 74vh;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  cursor: zoom-in; -webkit-tap-highlight-color: transparent;
+}
+@include desktop{ .p3d__stage{ aspect-ratio: auto; height: clamp(480px, 74vh, 760px); max-height: none; } }
+.p3d__glow{ position: absolute; inset: 8% 4% 18%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--p3-hi) 70%, #fff), transparent); opacity: .55; filter: blur(14px); pointer-events: none; }
+.p3d__floor{ position: absolute; left: 20%; right: 20%; bottom: 5%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .38), transparent); filter: blur(5px); animation: p3dFloor 6s ease-in-out infinite; pointer-events: none; }
+.p3d__scene{ position: absolute; inset: 0; perspective: 1100px; perspective-origin: 50% 40%; }
+.p3d__tilt{ position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .6s $ease-out; }
+.p3d__tilt.is-dragging{ transition: transform .08s linear; }
+.p3d__card{ position: absolute; inset: 5% 7% 11%; transform-style: preserve-3d; backface-visibility: hidden; will-change: transform, opacity; }
+.p3d__float{ width: 100%; height: 100%; transform-style: preserve-3d; animation: p3dFloat 6s ease-in-out infinite; }
+.p3d__media{ width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
+
+// A normal product photo floats as a framed card…
+.p3d__card--photo .p3d__float{ border-radius: 22px; overflow: hidden; background: rgba(255, 255, 255, .15); box-shadow: 0 46px 60px -34px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .22); }
+.p3d__card--photo .p3d__media{ object-fit: cover; }
+// …a transparent cut-out (PNG/WebP with alpha) floats on its own.
+.p3d__card--cutout .p3d__media{ object-fit: contain; filter: drop-shadow(0 30px 28px rgba(0, 0, 0, .35)); }
+
+.p3d__empty{ position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--p3-ink-soft); }
+
+.p3d__nav{
+  position: absolute; top: 50%; z-index: 3;
+  display: flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; margin-top: -20px; padding: 0;
+  border-radius: 999px; border: 1px solid var(--p3-line);
+  background: var(--p3-glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: var(--p3-ink); cursor: pointer;
+  transition: transform .25s $ease-out, background .25s ease;
+}
+.p3d__nav--prev{ left: 0; }
+.p3d__nav--next{ right: 0; width: 52px; height: 52px; margin-top: -26px; }
+.p3d__nav:hover{ transform: scale(1.08); background: color-mix(in srgb, var(--p3-glass) 60%, #fff); }
+
+.p3d__dots{ position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: center; gap: 6px; }
+.p3d__dots button{ width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: var(--p3-ink); opacity: .3; cursor: pointer; transition: width .3s $ease-out, opacity .3s ease; }
+.p3d__dots button.is-on{ width: 22px; opacity: .9; }
+
+.p3d__wish{
+  position: absolute; top: 4px; right: 4px; z-index: 4;
+  width: 42px; height: 42px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 999px; border: 1px solid var(--p3-line);
+  background: var(--p3-glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: var(--p3-ink); cursor: pointer; transition: transform .2s ease;
+}
+.p3d__wish:hover{ transform: scale(1.08); }
+.p3d__wish.is-on{ background: #fff; color: #E0245E; }
+
+// --- Buy box ----------------------------------------------------------------
+.p3d__info{ grid-area: info; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding-top: 18px; }
+@include desktop{ .p3d__info{ padding-top: 22px; gap: 20px; } }
+.p3d__row{ display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.p3d__label{ font-size: 13px; font-weight: 600; }
+.p3d__link{ padding: 0; border: 0; background: none; font-size: 12px; color: var(--p3-ink); text-decoration: underline; cursor: pointer; }
+.p3d__size-list{ display: flex; flex-wrap: wrap; gap: 10px; }
+.p3d__size{
+  min-width: 40px; height: 40px; padding: 0 11px;
+  border-radius: 999px; border: 0;
+  background: #111; color: #fff;
+  font-size: 12.5px; font-weight: 600; cursor: pointer;
+  transition: transform .2s $ease-out, background .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.p3d__size:hover:not(:disabled){ transform: translateY(-2px); }
+.p3d__size.is-on{ background: #fff; color: #111; box-shadow: 0 10px 20px -10px rgba(0, 0, 0, .55); }
+.p3d__size:disabled{ opacity: .35; text-decoration: line-through; cursor: not-allowed; }
+.p3d__sizes.is-spot{ animation: p3dNudge .5s ease both; }
+.p3d__prompt{ margin: -2px 0 10px; display: inline-block; padding: 6px 12px; border-radius: 999px; background: #fff; color: #111; font-size: 12px; font-weight: 600; animation: floaty 1.2s ease-in-out infinite; }
+
+.p3d__desc{ margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--p3-ink-soft); text-align: justify; hyphens: auto; }
+
+.p3d__price-row{ display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.p3d__price{ font-size: 22px; font-weight: 600; letter-spacing: .01em; }
+.p3d__price-old{ font-size: 14px; color: var(--p3-ink-soft); text-decoration: line-through; }
+.p3d__save{ padding: 3px 8px; border-radius: 999px; background: #fff; color: #C0392B; font-size: 11.5px; font-weight: 700; }
+.p3d__stock{ display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; font-weight: 600; }
+.p3d__stock-dot{ width: 8px; height: 8px; border-radius: 999px; background: #22C55E; box-shadow: 0 0 0 3px rgba(255, 255, 255, .45); }
+.p3d__stock--low-stock .p3d__stock-dot{ background: #F59E0B; }
+.p3d__stock--out-of-stock .p3d__stock-dot{ background: #EF4444; }
+.p3d__stock--backorder .p3d__stock-dot{ background: #3B82F6; }
+
+.p3d__offers{ display: flex; flex-wrap: wrap; gap: 8px; }
+.p3d__pill{ display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 7px 12px; border-radius: 999px; background: var(--p3-glass); border: 1px solid var(--p3-line); font-size: 12.5px; font-weight: 600; }
+
+.p3d__actions{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.p3d__btn{
+  height: 48px; padding: 0 14px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: 999px;
+  font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: transform .2s $ease-out, box-shadow .2s ease, filter .2s ease;
+}
+.p3d__btn--buy{ background: var(--p3-btn); color: #fff; box-shadow: 0 16px 26px -16px rgba(0, 0, 0, .7); }
+.p3d__btn--cart{ background: #fff; color: #111; box-shadow: 0 16px 26px -18px rgba(0, 0, 0, .5); }
+.p3d__btn:hover:not(:disabled){ transform: translateY(-2px); filter: brightness(1.06); }
+.p3d__btn:disabled{ opacity: .55; cursor: not-allowed; }
+
+// --- Skeleton (lazy placeholder) ------------------------------------------
+.p3d--skeleton .p3d__rail-img{ transform: none; box-shadow: none; }
+.p3d--skeleton .p3d__float{ animation: none; }
+
+// --- Details below the hero -------------------------------------------------
+.p3d-more{ margin-top: clamp(24px, 4vw, 44px); }
+.p3d-more__grid{ display: grid; gap: 28px; align-items: start; }
+@include desktop{ .p3d-more__grid{ grid-template-columns: 1.2fr .9fr; gap: clamp(32px, 5vw, 72px); } }
+.p3d-more__acc{ border-top: 1px solid rgba(var(--pri-rgb), .08); }
+.p3d-more__item{ border-bottom: 1px solid rgba(var(--pri-rgb), .08); }
+.p3d-more__body{ padding: 0 2px 18px; font-size: 13.5px; line-height: 1.75; color: rgba(var(--pri-rgb), .7); }
+.p3d-more__side{ display: flex; flex-direction: column; gap: 20px; }
+.p3d-more__wa{ display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 999px; border: 1.5px solid #25D366; background: rgba(37, 211, 102, .08); color: #128C4A; font-size: 13.5px; font-weight: 600; }
+
+@keyframes p3dFloat{
+  0%, 100%{ transform: translate3d(0, 0, 0) rotateY(-4deg); }
+  50%{ transform: translate3d(0, -12px, 24px) rotateY(4deg); }
+}
+@keyframes p3dFloor{
+  0%, 100%{ transform: scale(1); opacity: .9; }
+  50%{ transform: scale(.84); opacity: .55; }
+}
+@keyframes p3dNudge{
+  0%, 100%{ transform: translateX(0); }
+  25%{ transform: translateX(-6px); }
+  75%{ transform: translateX(6px); }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .p3d{ transition: none; }
+  .p3d__float, .p3d__floor{ animation: none; }
+  .p3d__rail-img{ transform: none; }
+}

@@ -34,6 +34,8 @@ class DeviceTracker
     protected const VISITABLE_ROUTES = [
         'ecomx-fashion.product'  => ['product', Product::class, 'slug'],
         'ecomx-fashion.category' => ['category', Category::class, 'slug'],
+        'ecomx-fashion3d.product'  => ['product', Product::class, 'slug'],
+        'ecomx-fashion3d.category' => ['category', Category::class, 'slug'],
     ];
 
     /**

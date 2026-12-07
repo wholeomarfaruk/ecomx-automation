@@ -67,6 +67,11 @@ class AppServiceProvider extends ServiceProvider
         // product-card). Its views use <x-anyniche::ux-img> etc.
         Blade::anonymousComponentPath(resource_path('views/ecomx-anyniche/components'), 'anyniche');
 
+        // ecomx-fashion3d (3D Fashion) theme's own components — started as a
+        // copy of ecomx-fashion's, so prefixed 'fashion3d' to avoid colliding
+        // with the bare ones above. Its views use <x-fashion3d::ux-img> etc.
+        Blade::anonymousComponentPath(resource_path('views/ecomx-fashion3d/components'), 'fashion3d');
+
         // Registers resources/views/layouts/landingpage/ as an anonymous
         // component path (no prefix — same bare-tag convention as the
         // ecomx-fashion components path above) so <x-landingpage-layout>
