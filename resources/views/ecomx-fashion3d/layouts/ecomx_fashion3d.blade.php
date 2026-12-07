@@ -74,7 +74,10 @@
     </main>
 
     @include('ecomx-fashion3d.partials.footer')
-    @include('ecomx-fashion3d.partials.bottom-nav')
+    {{-- Product page has its own floating buy bar instead of the bottom nav. --}}
+    @unless(request()->routeIs('ecomx-fashion3d.product'))
+        @include('ecomx-fashion3d.partials.bottom-nav')
+    @endunless
     @include('ecomx-fashion3d.partials.support-modal')
     @livewire('ecomx-fashion3d.cart-manager')
     @livewire('ecomx-fashion3d.search-modal')

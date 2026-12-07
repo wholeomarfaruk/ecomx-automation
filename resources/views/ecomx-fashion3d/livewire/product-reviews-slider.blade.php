@@ -13,7 +13,7 @@
             </div>
             <button class="btn btn--primary btn--pill" style="padding:11px 20px" wire:click="openForm">✎ Write a review</button>
         </div>
-        <x-fashion3d::review-slider :reviews="$reviews" :enable-helpful="true" />
+        <x-fashion3d::review-slider :reviews="$reviews" :enable-helpful="true" :show-foot="false" />
     </section>
 
     {{-- Write review modal --}}
