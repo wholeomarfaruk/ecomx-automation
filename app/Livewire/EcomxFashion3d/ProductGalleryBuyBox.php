@@ -302,11 +302,11 @@ class ProductGalleryBuyBox extends Component
                     continue;
                 }
 
-                $attrName = $av->attribute?->name;
-                if ($attrName === 'Color' && ! isset($colorValues[$av->id])) {
+                $role = $this->attributeRole($av->attribute);
+                if ($role === 'color' && ! isset($colorValues[$av->id])) {
                     $colorValues[$av->id] = $pav;
                     $colorVariant[$av->id] = $variant;
-                } elseif ($attrName === 'Size' && ! isset($sizeValues[$av->id])) {
+                } elseif ($role === 'size' && ! isset($sizeValues[$av->id])) {
                     $sizeValues[$av->id] = $av;
                 }
             }
@@ -352,9 +352,10 @@ class ProductGalleryBuyBox extends Component
                     continue;
                 }
 
-                if ($av->attribute?->name === 'Color') {
+                $role = $this->attributeRole($av->attribute);
+                if ($role === 'color') {
                     $colorName = $av->value;
-                } elseif ($av->attribute?->name === 'Size') {
+                } elseif ($role === 'size') {
                     $sizeName = $av->value;
                 }
             }
@@ -370,6 +371,26 @@ class ProductGalleryBuyBox extends Component
                 'stock' => $variant->stock_quantity,
             ];
         }
+    }
+
+    /**
+     * Which picker an attribute feeds: 'color' for a colour/image swatch
+     * attribute or one named/slugged colour (any case, "Colour" too),
+     * 'size' for one named/slugged size, else null (not shown).
+     */
+    private function attributeRole($attribute): ?string
+    {
+        if (! $attribute) {
+            return null;
+        }
+
+        $label = strtolower(trim(($attribute->name ?? '') . ' ' . ($attribute->slug ?? '')));
+
+        if (in_array($attribute->type, ['color', 'image'], true) || preg_match('/\bcolou?rs?\b/', $label)) {
+            return 'color';
+        }
+
+        return preg_match('/\bsizes?\b/', $label) ? 'size' : null;
     }
 
     /**
