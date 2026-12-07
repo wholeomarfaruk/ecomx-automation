@@ -318,10 +318,16 @@ class PermissionSeeder extends Seeder
         ];
         foreach ($permissions as $permission) {
             // Permission::create(['name' => $permission]);
-            Permission::updateOrCreate(
-                ['id' => $permission['id'] ?? null],
-                ['name' => $permission['name'] ?? null]
-            );
+            // Already present (possibly under another id, e.g. added by a
+            // migration when this id was taken) — leave it alone, renaming
+            // the row at this id would hit permissions_name_guard_name_unique.
+            if (Permission::where('name', $permission['name'])->where('guard_name', 'web')->exists()) {
+                continue;
+            }
+
+            Permission::whereKey($permission['id'])->exists()
+                ? Permission::create(['name' => $permission['name']])
+                : Permission::create(['id' => $permission['id'], 'name' => $permission['name']]);
         }
       
     }
