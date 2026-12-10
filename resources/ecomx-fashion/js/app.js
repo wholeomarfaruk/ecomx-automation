@@ -172,7 +172,11 @@ document.addEventListener('alpine:init', () => {
                     },
                     initialSlide,
                     on: {
-                        slideChange: (sw) => this.$wire.selectImage(sw.activeIndex),
+                        slideChange: (sw) => {
+                            // Don't leave a gallery video playing off-screen.
+                            this.$el.querySelectorAll('video').forEach((v) => v.pause());
+                            this.$wire.selectImage(sw.activeIndex);
+                        },
                     },
                 });
 
