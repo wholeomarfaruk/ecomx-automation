@@ -40,6 +40,10 @@ class ProductGalleryBuyBox extends Component
      *  whenever the selected colour has no dedicated variant images of its own. */
     public array $defaultMedia = [];
 
+    /** The product's videos (video_ids) — shown only in the video row under
+     *  the delivery timeline, never in the image gallery. [['src','poster']] */
+    public array $videos = [];
+
     public array $colors = [];
     public bool $hasColors = false;
     public int $selectedColorIndex = 0;
@@ -85,6 +89,7 @@ class ProductGalleryBuyBox extends Component
 
         $this->media = $this->buildMedia($p);
         $this->defaultMedia = $this->media;
+        $this->videos = $this->buildVideos($p);
 
         $this->loadRealVariants($p);
 
@@ -226,9 +231,10 @@ class ProductGalleryBuyBox extends Component
     }
 
     /**
-     * Full gallery: featured image first, then the rest of the product's
-     * image gallery, then any videos — deduped so the featured image isn't
-     * repeated if it's also listed in image_ids.
+     * Image gallery: featured image first, then the rest of the product's
+     * images — deduped so the featured image isn't repeated if it's also
+     * listed in image_ids. Videos are left out on purpose: they get their
+     * own row (buildVideos()).
      */
     private function buildMedia(ProductModel $p): array
     {
@@ -243,12 +249,29 @@ class ProductGalleryBuyBox extends Component
             ->map(fn ($url) => ['img' => $url, 'video' => false])
             ->values();
 
-        $videos = collect($p->video_ids ?? [])
-            ->map(fn ($id) => file_path($id))
-            ->filter()
-            ->map(fn ($url) => ['img' => $url, 'video' => true]);
+        return $media->all();
+    }
 
-        return $media->concat($videos)->all();
+    /**
+     * The product's videos for the video row. file_path() falls back to the
+     * original file when there's no thumbnail — for a video that's the .mp4
+     * itself, which can't be a poster, so the poster is dropped then.
+     */
+    private function buildVideos(ProductModel $p): array
+    {
+        return collect($p->video_ids ?? [])
+            ->map(function ($id) {
+                $src = file_path($id);
+                if (! $src) {
+                    return null;
+                }
+                $poster = file_path($id, 'thumbnail');
+
+                return ['src' => $src, 'poster' => $poster !== $src ? $poster : null];
+            })
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /**

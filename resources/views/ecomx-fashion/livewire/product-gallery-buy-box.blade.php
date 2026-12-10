@@ -5,12 +5,7 @@
         <div class="gallery__thumbs no-scrollbar" x-data="gallerySwiperThumbs({{ $activeIndex }})" wire:key="gallery-thumbs-{{ md5(json_encode($media)) }}">
             @foreach($media as $i => $m)
                 <button type="button" class="gallery__thumb" :class="active === {{ $i }} && 'is-active'" @click="goto({{ $i }})">
-                    @if($m['video'])
-                        {{-- The media URL is the video file itself — an <img> can't show it. --}}
-                        <video src="{{ $m['img'] }}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video>
-                    @else
-                        <img src="{{ $m['img'] }}" alt="" style="width:100%;height:100%;object-fit:cover">
-                    @endif
+                    <img src="{{ $m['img'] }}" alt="" style="width:100%;height:100%;object-fit:cover">
                     @if($m['video'])
                         <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(var(--pri-rgb),.3);color:var(--sec);font-size:14px">▶</span>
                     @endif
@@ -20,17 +15,12 @@
         <div class="gallery__main swiper" x-data="gallerySwiper" x-init="init({{ $activeIndex }})" wire:key="gallery-main-{{ md5(json_encode($media)) }}" wire:ignore>
             <div class="swiper-wrapper">
                 @foreach($media as $i => $m)
-                    @if($m['video'])
-                        {{-- Videos play inline in the gallery slot, not in the lightbox.
-                             swiper-no-swiping keeps scrubbing the seek bar from changing slides. --}}
-                        <div class="swiper-slide">
-                            <video src="{{ $m['img'] }}#t=0.1" class="swiper-no-swiping" controls playsinline preload="metadata"></video>
-                        </div>
-                    @else
-                        <a class="swiper-slide" href="{{ $m['img'] }}" data-fancybox="pdp-gallery">
-                            <img src="{{ $m['img'] }}" alt="{{ $product['name'] }}">
-                        </a>
-                    @endif
+                    <a class="swiper-slide" href="{{ $m['img'] }}" data-fancybox="pdp-gallery" @if($m['video']) data-type="html5video" @endif>
+                        <img src="{{ $m['img'] }}" alt="{{ $product['name'] }}">
+                        @if($m['video'])
+                            <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(var(--pri-rgb),.25)"><span style="width:52px;height:52px;border-radius:999px;background:rgba(var(--sec-rgb),.92);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--pri)">▶</span></span>
+                        @endif
+                    </a>
                 @endforeach
             </div>
             <div class="swiper-button-prev" x-show="slideCount > 1"></div>
@@ -215,6 +205,32 @@
                 </div>
             @endforeach
         </div>
+
+        {{-- Video row: the product's videos live here only (not in the image --}}
+        {{-- gallery). 3 per screen, each autoplays muted while in view; a tap --}}
+        {{-- opens it large in Fancybox, and Fancybox's built-in Hash plugin   --}}
+        {{-- makes the browser/phone Back button close it again.              --}}
+        @if(count($videos) > 0)
+            <div class="pdp-videos" x-data="pdpVideoRow" wire:key="pdp-videos-{{ $productId }}" wire:ignore>
+                <div class="pdp-videos__head">
+                    <span class="pdp-videos__title">Video gallery</span>
+                    @if(count($videos) > 3)
+                        <div style="display:flex;gap:6px">
+                            <button type="button" class="icon-btn pdp-videos__nav" @click="scrollRow(-1)" aria-label="Scroll videos left">←</button>
+                            <button type="button" class="icon-btn pdp-videos__nav" @click="scrollRow(1)" aria-label="Scroll videos right">→</button>
+                        </div>
+                    @endif
+                </div>
+                <div class="row-scroll no-scrollbar pdp-videos__row" x-ref="row">
+                    @foreach($videos as $v)
+                        <a class="pdp-videos__tile" href="{{ $v['src'] }}" data-fancybox="pdp-videos" data-type="html5video" aria-label="Play video {{ $loop->iteration }}">
+                            <video src="{{ $v['src'] }}#t=0.1" @if($v['poster']) poster="{{ $v['poster'] }}" @endif muted loop playsinline preload="metadata"></video>
+                            <span class="pdp-videos__play" aria-hidden="true">▶</span>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         {{-- Accordion: Shipping & returns --}}
         <div style="border-top:1px solid rgba(var(--pri-rgb),.08)" x-data="{ open:0 }">

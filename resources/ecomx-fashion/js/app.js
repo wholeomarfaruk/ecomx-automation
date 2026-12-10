@@ -172,11 +172,7 @@ document.addEventListener('alpine:init', () => {
                     },
                     initialSlide,
                     on: {
-                        slideChange: (sw) => {
-                            // Don't leave a gallery video playing off-screen.
-                            this.$el.querySelectorAll('video').forEach((v) => v.pause());
-                            this.$wire.selectImage(sw.activeIndex);
-                        },
+                        slideChange: (sw) => this.$wire.selectImage(sw.activeIndex),
                     },
                 });
 
@@ -199,6 +195,30 @@ document.addEventListener('alpine:init', () => {
     // after the selectImage() network round trip. Stays in sync with
     // Swiper/colour-pick either way since both go through the same
     // 'gallery-goto' event this also listens for.
+    // PDP video row: each tile's muted video plays only while it's mostly
+    // on screen (saves data/CPU, and autoplay is only allowed muted). The
+    // arrows scroll one tile at a time; tapping a tile opens Fancybox.
+    Alpine.data('pdpVideoRow', () => ({
+        io: null,
+        init() {
+            this.io = new IntersectionObserver((entries) => {
+                entries.forEach((e) => {
+                    const vid = e.target.querySelector('video');
+                    if (!vid) return;
+                    if (e.isIntersecting) vid.play().catch(() => {});
+                    else vid.pause();
+                });
+            }, { threshold: 0.6 });
+            this.$refs.row.querySelectorAll('.pdp-videos__tile').forEach((el) => this.io.observe(el));
+        },
+        scrollRow(dir) {
+            this.$refs.row.scrollBy({ left: dir * this.$refs.row.clientWidth / 3, behavior: 'smooth' });
+        },
+        destroy() {
+            if (this.io) this.io.disconnect();
+        },
+    }));
+
     Alpine.data('gallerySwiperThumbs', (initial) => ({
         active: initial,
         goto(index) {
