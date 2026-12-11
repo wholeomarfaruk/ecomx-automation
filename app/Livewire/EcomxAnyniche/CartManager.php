@@ -8,10 +8,14 @@ use App\Marketing\Events\AddToCart as AddToCartEvent;
 use App\Marketing\Services\MarketingEventService;
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Models\Combo;
 use App\Models\Device;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\OfferService;
+use App\Services\Storefront\ComboConfigurator;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -26,12 +30,21 @@ use Livewire\Component;
  */
 class CartManager extends Component
 {
+    /** What the drawer renders per line — combo lines also list their picked components. */
+    private const ITEM_RELATIONS = [
+        'items.product',
+        'items.variant.values.productAttributeValue.attributeValue.attribute',
+        'items.variant.media',
+        'items.combo.items.product',
+        'items.combo.items.variant.values.productAttributeValue.attributeValue.attribute',
+    ];
+
     public $cart;
 
     public function mount()
     {
         $this->cart = $this->getCart();
-        $this->cart->load('items.product', 'items.variant.values.productAttributeValue.attributeValue.attribute', 'items.variant.media');
+        $this->cart->load(self::ITEM_RELATIONS);
         $this->refreshBadge();
     }
 
@@ -58,7 +71,7 @@ class CartManager extends Component
      * (cartAction in app.js) to end its "Adding…" state.
      */
     #[On('add-to-cart')]
-    public function addToCart($productId, $variantId = null, $qty = 1, $checkout = false)
+    public function addToCart($productId, $variantId = null, $qty = 1, $checkout = false, $comboPicks = null)
     {
         $product = Product::find($productId);
 
@@ -70,6 +83,10 @@ class CartManager extends Component
         if ($product->stock_status === 'out_of_stock') {
             $this->dispatch('notify', type: 'error', message: 'This product is out of stock.');
             return false;
+        }
+
+        if ($product->product_type === ProductType::COMBO) {
+            return $this->addComboToCart($product, is_array($comboPicks) ? $comboPicks : [], max(1, (int) $qty), (bool) $checkout);
         }
 
         $variant = null;
@@ -157,6 +174,141 @@ class CartManager extends Component
     }
 
     /**
+     * A combo product goes in the cart as one line (the bundle, at the combo
+     * product's own price) linked to a Combo holding the components the
+     * shopper got — the picked variant for each "customer chooses"
+     * component, the pinned one otherwise. That Combo travels to the order
+     * line (Checkout copies combo_id), where the admin order view lists it.
+     * The same combo with the same picks bumps the existing line instead.
+     * Card "Add to cart" sends no picks: a combo that needs some opens its
+     * product page instead.
+     */
+    private function addComboToCart(Product $product, array $picks, int $qty, bool $checkout): bool
+    {
+        $configurator = app(ComboConfigurator::class);
+        $cart = $this->getCart();
+
+        $resolved = $configurator->resolve($product, $picks);
+
+        if (isset($resolved['missing'])) {
+            if ($picks === []) {
+                $this->redirect($product->url ?? route('ecomx-anyniche.home'));
+            } else {
+                $this->dispatch('notify', type: 'error', message: 'Please choose the options for every item in this combo.');
+            }
+
+            return false;
+        }
+
+        if (isset($resolved['error'])) {
+            $this->dispatch('notify', type: 'error', message: $resolved['error']);
+            return false;
+        }
+
+        $signature = $configurator->signature($resolved['lines']);
+
+        $item = CartItem::with('combo.items')
+            ->where('cart_id', $cart->id)
+            ->where('product_id', $product->id)
+            ->whereNotNull('combo_id')
+            ->get()
+            ->first(fn (CartItem $line) => $line->combo && $configurator->comboSignature($line->combo) === $signature);
+
+        // Stock for every bundle of this pick in the cart, not just this click's.
+        $bundles = ($item ? (float) $item->quantity : 0) + $qty;
+
+        if (! $configurator->hasStock($resolved['lines'], $bundles)) {
+            $this->dispatch('notify', type: 'error', message: 'No more stock available for this combo.');
+            return false;
+        }
+
+        $price = $product->sellingPrice();
+
+        if ($item) {
+            $item->quantity += $qty;
+            $item->save();
+        } else {
+            $device = request()->attributes->get('device');
+
+            $item = DB::transaction(function () use ($configurator, $resolved, $product, $cart, $device, $qty, $price) {
+                $combo = Combo::create([
+                    'device_id' => $device?->id,
+                    'name' => $product->name,
+                    'quantity' => 1,
+                    'price' => $price,
+                ]);
+
+                foreach ($resolved['lines'] as $line) {
+                    $combo->items()->create([
+                        'product_id' => $line['product']->id,
+                        'variant_id' => $line['variant']?->id,
+                        'quantity' => $line['quantity'],
+                        'price' => $configurator->componentPrice($line['product'], $line['variant']),
+                    ]);
+                }
+
+                return CartItem::create([
+                    'cart_id' => $cart->id,
+                    'product_id' => $product->id,
+                    'variant_id' => null,
+                    'combo_id' => $combo->id,
+                    'quantity' => $qty,
+                    'price' => $price,
+                ]);
+            });
+        }
+
+        $this->updateCartTotals($cart);
+
+        $this->recordAddToCart($product, $item, $qty);
+
+        if ($checkout) {
+            $this->redirectRoute('ecomx-anyniche.checkout');
+            return true;
+        }
+
+        $this->refreshBadgeAndOpenDrawer();
+
+        $this->dispatch('notify', type: 'success', message: 'Added to cart successfully.');
+
+        return true;
+    }
+
+    /**
+     * Whether one more bundle of a combo line still fits the stock of every
+     * component it holds (each component's quantity per bundle × bundles).
+     */
+    private function comboHasStockFor(CartItem $item, float $bundles): bool
+    {
+        $configurator = app(ComboConfigurator::class);
+
+        return ! $item->combo || $configurator->hasStock($configurator->comboLines($item->combo), $bundles);
+    }
+
+    /**
+     * A removed cart line's own Combo goes with it — it was made for that
+     * line only. Never one an order line points to (a converted cart's line
+     * shares its Combo with the order).
+     */
+    private function deleteLine(CartItem $item): void
+    {
+        $comboId = $item->combo_id;
+
+        $item->delete();
+
+        if ($comboId) {
+            $this->deleteUnorderedCombos([$comboId]);
+        }
+    }
+
+    private function deleteUnorderedCombos(array $comboIds): void
+    {
+        Combo::whereIn('id', $comboIds)
+            ->whereNotIn('id', OrderItem::whereNotNull('combo_id')->whereIn('combo_id', $comboIds)->select('combo_id'))
+            ->delete();
+    }
+
+    /**
      * $addedQty is what THIS click added — re-adding the same product/variant
      * bumps the existing cart line's quantity, and reporting the line's new
      * total would count earlier adds again.
@@ -206,14 +358,16 @@ class CartManager extends Component
     public function startNewCart()
     {
         $this->cart = $this->getCart();
-        $this->cart->load('items.product', 'items.variant.values.productAttributeValue.attributeValue.attribute', 'items.variant.media');
+        $this->cart->load(self::ITEM_RELATIONS);
         $this->refreshBadge();
     }
 
     #[On('cart-clear')]
     public function clearCart()
     {
+        $comboIds = $this->cart->items()->whereNotNull('combo_id')->pluck('combo_id');
         $this->cart->items()->delete();
+        $this->deleteUnorderedCombos($comboIds->all());
         $this->updateCartTotals($this->cart);
         $this->refreshBadge();
     }
@@ -228,7 +382,7 @@ class CartManager extends Component
             return;
         }
 
-        $cartItem->delete();
+        $this->deleteLine($cartItem);
         $this->updateCartTotals($this->cart);
         $this->refreshBadge();
     }
@@ -238,9 +392,18 @@ class CartManager extends Component
     {
         $item = CartItem::findOrFail($itemId);
 
-        $stockLimit = $item->variant_id
-            ? $item->variant?->stock_quantity
-            : $item->product?->ownStockLimit();
+        if ($item->combo_id) {
+            if (! $this->comboHasStockFor($item, (float) $item->quantity + 1)) {
+                $this->dispatch('notify', type: 'error', message: 'No more stock available for this combo.');
+                return;
+            }
+
+            $stockLimit = null;
+        } else {
+            $stockLimit = $item->variant_id
+                ? $item->variant?->stock_quantity
+                : $item->product?->ownStockLimit();
+        }
 
         if ($stockLimit !== null && $item->quantity + 1 > $stockLimit) {
             $this->dispatch('notify', type: 'error', message: 'No more stock available for this product.');
@@ -263,7 +426,7 @@ class CartManager extends Component
             $item->quantity -= 1;
             $item->save();
         } else {
-            $item->delete();
+            $this->deleteLine($item);
         }
 
         $this->updateCartTotals($item->cart ?? $this->cart);
@@ -351,7 +514,7 @@ class CartManager extends Component
 
         $cart->update(['subtotal' => $subtotal]);
 
-        $this->cart = $cart->fresh('items.product', 'items.variant.values.productAttributeValue.attributeValue.attribute');
+        $this->cart = $cart->fresh(self::ITEM_RELATIONS);
     }
 
     /**

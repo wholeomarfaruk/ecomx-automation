@@ -1,8 +1,9 @@
-<div class="jtc-pd__main" x-data="{
+{{-- Combo products: comboPicker (app.js) is the root scope — it owns qty too, and the buy buttons ask it ready()/picks(). --}}
+<div class="jtc-pd__main" @if($isCombo) x-data="comboPicker(@js($comboComponents))" @else x-data="{
     qty: 1,
     inc() { this.qty += 1; },
     dec() { this.qty = Math.max(1, this.qty - 1); },
-}">
+}" @endif>
     {{-- GALLERY --}}
     <div class="jtc-gallery">
         <div class="jtc-gallery__thumbs no-scrollbar" x-data="gallerySwiperThumbs({{ $activeIndex }})" wire:key="gallery-thumbs-{{ md5(json_encode($media)) }}">
@@ -60,8 +61,92 @@
             </div>
         @endif
 
+        @if($isCombo && $comboWorth > $this->currentPrice)
+            <p class="jtc-combo-worth">
+                <span class="jtc-combo-worth__tag">Combo deal</span>
+                Worth <s>৳{{ number_format($comboWorth) }}</s> if bought separately — you save <strong>৳{{ number_format($comboWorth - $this->currentPrice) }}</strong>
+            </p>
+        @endif
+
         @if($product['shortDesc'])
             <p class="jtc-pd-info__short" style="white-space:pre-line">{{ $product['shortDesc'] }}</p>
+        @endif
+
+        @if($isCombo && $comboComponents !== [])
+            {{-- Combo: what's in the bundle, with a picker per "customer chooses" item (state in comboPicker, app.js) --}}
+            <div class="jtc-combo" :class="prompt && 'is-prompt'">
+                <div class="jtc-combo__head">
+                    <span class="jtc-combo__title">What's in this combo</span>
+                    <span class="jtc-combo__count">{{ count($comboComponents) }} {{ count($comboComponents) === 1 ? 'item' : 'items' }}</span>
+                </div>
+                <div class="jtc-combo__prompt" x-show="prompt" x-cloak>👇 Choose options for every item</div>
+
+                <ol class="jtc-combo__list">
+                    @foreach($comboComponents as $ci => $c)
+                        @php $qtyLabel = rtrim(rtrim(number_format($c['qty'], 3), '0'), '.'); @endphp
+                        <li class="jtc-combo__item {{ $c['mode'] !== 'choose' ? 'is-done' : '' }}" data-combo-item="{{ $c['id'] }}" wire:key="combo-item-{{ $c['id'] }}"
+                            :class="{ 'is-done': isDone({{ $ci }}), 'is-missing': prompt && !isDone({{ $ci }}) }">
+                            <div class="jtc-combo__row">
+                                <span class="jtc-combo__step">
+                                    @if($c['mode'] === 'choose')
+                                        <span x-show="!isDone({{ $ci }})">{{ $ci + 1 }}</span>
+                                        <svg x-show="isDone({{ $ci }})" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M20 6 9 17l-5-5"></path></svg>
+                                    @else
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M20 6 9 17l-5-5"></path></svg>
+                                    @endif
+                                </span>
+                                <span class="jtc-combo__thumb">
+                                    @if($c['mode'] === 'choose')
+                                        <img @if($c['image']) src="{{ $c['image'] }}" @endif x-show="image({{ $ci }})" :src="image({{ $ci }})" alt="{{ $c['name'] }}" loading="lazy">
+                                    @elseif($c['image'])
+                                        <img src="{{ $c['image'] }}" alt="{{ $c['name'] }}" loading="lazy">
+                                    @endif
+                                </span>
+                                <div class="jtc-combo__meta">
+                                    <span class="jtc-combo__name">{{ $c['name'] }}@if($qtyLabel !== '1') <span class="jtc-combo__qty">× {{ $qtyLabel }}</span>@endif</span>
+                                    <span class="jtc-combo__sub">
+                                        @if($c['mode'] === 'choose')
+                                            <span x-text="summary({{ $ci }}) || @js('Choose ' . strtolower(implode(' & ', array_column($c['attributes'], 'name'))))"></span>
+                                        @elseif($c['fixedLabel'])
+                                            {{ $c['fixedLabel'] }} · Included
+                                        @else
+                                            Included
+                                        @endif
+                                    </span>
+                                </div>
+                            </div>
+
+                            @if($c['mode'] === 'choose')
+                                <div class="jtc-combo__opts">
+                                    @foreach($c['attributes'] as $ai => $attr)
+                                        <div class="jtc-combo__attr">
+                                            <div class="jtc-combo__attr-label">{{ $attr['name'] }}<span x-show="current({{ $ci }}, {{ $ai }})" x-cloak>: <strong x-text="current({{ $ci }}, {{ $ai }})"></strong></span></div>
+                                            <div class="jtc-combo__values">
+                                                @foreach($attr['values'] as $vi => $v)
+                                                    @if($attr['swatch'] && ($v['image'] || $v['hex']))
+                                                        <button type="button" class="jtc-combo__swatch" title="{{ $v['value'] }}" aria-label="{{ $attr['name'] }}: {{ $v['value'] }}"
+                                                            @if(! $v['image']) style="--sw: {{ $v['hex'] }}" @endif
+                                                            :class="isPicked({{ $ci }}, {{ $ai }}, {{ $vi }}) && 'is-active'"
+                                                            :disabled="!available({{ $ci }}, {{ $ai }}, {{ $vi }})"
+                                                            @click="pick({{ $ci }}, {{ $ai }}, {{ $vi }})">
+                                                            @if($v['image'])<img src="{{ $v['image'] }}" alt="" loading="lazy">@endif
+                                                        </button>
+                                                    @else
+                                                        <button type="button" class="jtc-combo__chip"
+                                                            :class="isPicked({{ $ci }}, {{ $ai }}, {{ $vi }}) && 'is-active'"
+                                                            :disabled="!available({{ $ci }}, {{ $ai }}, {{ $vi }})"
+                                                            @click="pick({{ $ci }}, {{ $ai }}, {{ $vi }})">{{ $v['value'] }}</button>
+                                                    @endif
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </li>
+                    @endforeach
+                </ol>
+            </div>
         @endif
 
         @if($hasColors)
@@ -128,13 +213,13 @@
             $cartPick = ['productId' => $productId, 'variantId' => $this->selectedVariantId, 'needsSize' => $hasSizes && ! $selectedSize];
         @endphp
         <div class="jtc-pd-info__buyrow" style="display:grid;grid-template-columns:1fr 1fr;gap:10px" data-pdp-buy>
-            <button type="button" class="jtc-pd-actions__buy" x-data="cartAction" data-cart="{{ json_encode($cartPick) }}" wire:loading.attr="data-picking" wire:target="selectColor,selectSize" @click="send($el, true, qty)" @disabled($soldOut)>
+            <button type="button" class="jtc-pd-actions__buy" x-data="cartAction" data-cart="{{ json_encode($cartPick) }}" wire:loading.attr="data-picking" wire:target="selectColor,selectSize" @if($isCombo) @click="ready() && send($el, true, qty, picks())" @else @click="send($el, true, qty)" @endif @disabled($soldOut)>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M13 2 3 14h7v8l10-12h-7z"></path></svg>
                 <span x-show="busy" x-cloak><span class="spinner" style="border-color:currentColor;border-top-color:transparent;vertical-align:-2px;margin-right:6px"></span>Adding…</span>
                 <span x-show="!busy">Buy now</span>
             </button>
 
-            <button type="button" class="jtc-pd-actions__cart" x-data="cartAction" data-cart="{{ json_encode($cartPick) }}" wire:loading.attr="data-picking" wire:target="selectColor,selectSize" @click="send($el, false, qty)" @disabled($soldOut)>
+            <button type="button" class="jtc-pd-actions__cart" x-data="cartAction" data-cart="{{ json_encode($cartPick) }}" wire:loading.attr="data-picking" wire:target="selectColor,selectSize" @if($isCombo) @click="ready() && send($el, false, qty, picks())" @else @click="send($el, false, qty)" @endif @disabled($soldOut)>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M6 6h15l-1.5 9h-12z"></path><circle cx="9" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg>
                 @if($soldOut)
                     Sold out
@@ -285,12 +370,12 @@
                     </div>
                 </div>
                 <div class="jtc-buybar__actions">
-                    <button type="button" class="jtc-buybar__btn jtc-buybar__btn--cart" x-data="cartAction" data-cart="{{ json_encode($cartPick) }}" wire:loading.attr="data-picking" wire:target="selectColor,selectSize" @click="revealSizes($el); send($el, false, qty)">
+                    <button type="button" class="jtc-buybar__btn jtc-buybar__btn--cart" x-data="cartAction" data-cart="{{ json_encode($cartPick) }}" wire:loading.attr="data-picking" wire:target="selectColor,selectSize" @if($isCombo) @click="ready() && send($el, false, qty, picks())" @else @click="revealSizes($el); send($el, false, qty)" @endif>
                         <span x-show="busy" x-cloak><span class="spinner" style="border-color:currentColor;border-top-color:transparent;vertical-align:-2px"></span></span>
                         <span x-show="!busy && added" x-cloak>Added ✓</span>
                         <span x-show="!busy && !added">Add to cart</span>
                     </button>
-                    <button type="button" class="jtc-buybar__btn jtc-buybar__btn--buy" x-data="cartAction" data-cart="{{ json_encode($cartPick) }}" wire:loading.attr="data-picking" wire:target="selectColor,selectSize" @click="revealSizes($el); send($el, true, qty)">
+                    <button type="button" class="jtc-buybar__btn jtc-buybar__btn--buy" x-data="cartAction" data-cart="{{ json_encode($cartPick) }}" wire:loading.attr="data-picking" wire:target="selectColor,selectSize" @if($isCombo) @click="ready() && send($el, true, qty, picks())" @else @click="revealSizes($el); send($el, true, qty)" @endif>
                         <span x-show="busy" x-cloak><span class="spinner" style="border-color:currentColor;border-top-color:transparent;vertical-align:-2px"></span></span>
                         <span x-show="!busy">Buy now</span>
                     </button>

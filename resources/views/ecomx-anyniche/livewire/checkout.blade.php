@@ -62,6 +62,14 @@
                                 <div class="checkout__details-item-info">
                                     <div class="checkout__details-item-name">{{ $item->product_name }}</div>
                                     @if($item->variant_name)<div class="checkout__details-muted">{{ $item->variant_name }}</div>@endif
+                                    @if($item->combo && $item->combo->items->isNotEmpty())
+                                        <ul class="jtc-combo-lines">
+                                            @foreach($item->combo->items as $component)
+                                                @php $componentOptions = $component->variant?->options_map ?? []; @endphp
+                                                <li>{{ $component->product?->name ?? 'Item' }}@if((float) $component->quantity !== 1.0) × {{ rtrim(rtrim(number_format($component->quantity, 3), '0'), '.') }}@endif @if(! empty($componentOptions))<span>· {{ implode(' / ', $componentOptions) }}</span>@endif</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
                                     <div class="checkout__details-muted">৳{{ number_format($item->unit_price, 2) }} × {{ (int) $item->quantity }}</div>
                                 </div>
                                 <div class="checkout__details-amount">৳{{ number_format($item->total_amount, 2) }}</div>
@@ -282,6 +290,14 @@
                             <div class="checkout__item-body">
                                 <span class="checkout__item-name">{{ $product?->name ?? 'Deleted product' }}</span>
                                 <span class="muted" style="font-size:11.5px">{{ implode(' · ', $options) }}{{ ! empty($options) ? ' · ' : '' }}Qty: {{ $item->quantity }}</span>
+                                @if ($item->combo && $item->combo->items->isNotEmpty())
+                                    <ul class="jtc-combo-lines">
+                                        @foreach ($item->combo->items as $component)
+                                            @php $componentOptions = $component->variant?->options_map ?? []; @endphp
+                                            <li>{{ $component->product?->name ?? 'Item' }}@if ((float) $component->quantity !== 1.0) × {{ rtrim(rtrim(number_format($component->quantity, 3), '0'), '.') }}@endif @if (! empty($componentOptions))<span>· {{ implode(' / ', $componentOptions) }}</span>@endif</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                                 <span class="checkout__item-total">৳{{ number_format($item->price * $item->quantity) }}</span>
                                 @if (($offers['lines'][$item->id] ?? 0) > 0)
                                     <span style="font-size:11.5px;color:var(--ac2);font-weight:600">🎁 Offer −৳{{ number_format($offers['lines'][$item->id]) }}</span>

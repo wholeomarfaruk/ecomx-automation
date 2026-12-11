@@ -725,7 +725,13 @@ class Checkout extends Component
             []
         );
 
-        $cart->load('items.product', 'items.variant.values.productAttributeValue.attributeValue.attribute', 'items.variant.media');
+        $cart->load(
+            'items.product',
+            'items.variant.values.productAttributeValue.attributeValue.attribute',
+            'items.variant.media',
+            'items.combo.items.product',
+            'items.combo.items.variant.values.productAttributeValue.attributeValue.attribute',
+        );
 
         return $cart;
     }
@@ -737,7 +743,11 @@ class Checkout extends Component
             return null;
         }
 
-        return Order::with(['items.product', 'items.variant.media', 'shippingAddress', 'payments', 'charges'])->find($this->orderId);
+        return Order::with([
+            'items.product', 'items.variant.media',
+            'items.combo.items.product', 'items.combo.items.variant.values.productAttributeValue.attributeValue.attribute',
+            'shippingAddress', 'payments', 'charges',
+        ])->find($this->orderId);
     }
 
     public function render()

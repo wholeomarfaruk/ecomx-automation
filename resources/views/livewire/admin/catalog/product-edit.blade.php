@@ -366,7 +366,7 @@
                                                     class="flex-1 rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
                                                     <option value="">— Select fixed variant —</option>
                                                     @foreach($variants as $variant)
-                                                        <option value="{{ $variant->id }}">{{ $variant->sku }}</option>
+                                                        <option value="{{ $variant->id }}">{{ $variant->sku }}{{ $variant->options_map ? ' — ' . implode(' / ', $variant->options_map) : '' }}</option>
                                                     @endforeach
                                                 </select>
                                             @else
@@ -376,6 +376,7 @@
                                     @endif
                                 </div>
                                 @error('comboItems.' . $i . '.quantity') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
+                                @error('comboItems.' . $i . '.variant_id') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
                             @empty
                                 <p class="text-sm text-gray-400">No components added yet. Search above to add one.</p>
                             @endforelse

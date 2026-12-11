@@ -2,10 +2,12 @@
 
 namespace App\Livewire\EcomxAnyniche;
 
+use App\Enums\Product\ProductType;
 use App\Livewire\Concerns\TogglesWishlist;
 use App\Models\Product as ProductModel;
 use App\Models\ProductVariant;
 use App\Services\OfferService;
+use App\Services\Storefront\ComboConfigurator;
 use Livewire\Attributes\Lazy;
 use Livewire\Component;
 
@@ -60,6 +62,13 @@ class ProductGalleryBuyBox extends Component
     /** The product's stock status as set in the admin. */
     public string $stockStatus = 'in_stock';
 
+    /** Combo product: its components and their pickable attributes (ComboConfigurator::components()). */
+    public bool $isCombo = false;
+    public array $comboComponents = [];
+
+    /** Combo product: what its components cost bought separately, for "worth ৳X". */
+    public float $comboWorth = 0;
+
     public function mount(int $productId): void
     {
         $this->productId = $productId;
@@ -87,6 +96,12 @@ class ProductGalleryBuyBox extends Component
         $this->defaultMedia = $this->media;
 
         $this->loadRealVariants($p);
+
+        if ($p->product_type === ProductType::COMBO) {
+            $this->isCombo = true;
+            $this->comboComponents = app(ComboConfigurator::class)->components($p);
+            $this->comboWorth = (float) collect($this->comboComponents)->sum('worth');
+        }
 
         if (count($this->sizes) === 1) {
             $this->selectedSize = $this->sizes[0];

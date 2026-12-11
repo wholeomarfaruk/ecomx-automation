@@ -10,6 +10,7 @@ use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Models\Supplier;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -279,6 +280,46 @@ class ProductEdit extends Component
         }
     }
 
+    /**
+     * Every combo component must say which variant ships: a pinned variant
+     * that belongs to that component's own product, or "let customer
+     * choose". A variable component with neither would reach orders with no
+     * variant at all (no stock to take, nothing to pack).
+     */
+    private function validateComboVariants(): void
+    {
+        if ($this->productType !== 'combo') {
+            return;
+        }
+
+        // Active variants only — the same list the fixed-variant dropdown offers.
+        $products = Product::with(['variants' => fn ($q) => $q->where('status', 'active')->select('id', 'product_id')])
+            ->whereIn('id', collect($this->comboItems)->pluck('product_id'))
+            ->get()
+            ->keyBy('id');
+
+        $errors = [];
+
+        foreach ($this->comboItems as $i => $item) {
+            $product = $products->get((int) $item['product_id']);
+            $variantId = (int) ($item['variant_id'] ?? 0);
+
+            if (! $product) {
+                continue;
+            }
+
+            if ($variantId && ! $product->variants->contains('id', $variantId)) {
+                $errors["comboItems.{$i}.variant_id"] = "That variant isn't one of {$product->name}'s variants.";
+            } elseif (! $variantId && empty($item['allow_variant']) && $product->variants->isNotEmpty()) {
+                $errors["comboItems.{$i}.variant_id"] = "Pick a fixed variant for {$product->name}, or let the customer choose.";
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
     public function addGiftItem(int $productId): void
     {
         $product = Product::active()
@@ -317,6 +358,7 @@ class ProductEdit extends Component
     public function save(): void
     {
         $this->validate();
+        $this->validateComboVariants();
 
         $product = Product::findOrFail($this->productId);
 
@@ -422,6 +464,7 @@ class ProductEdit extends Component
 
         $comboProductIds = collect($this->comboItems)->pluck('product_id')->filter()->unique();
         $comboVariantOptions = ProductVariant::active()
+            ->with('values.productAttributeValue.attributeValue.attribute')
             ->whereIn('product_id', $comboProductIds)
             ->orderBy('sort_order')
             ->get()

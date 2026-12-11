@@ -64,6 +64,14 @@
                                 @endif
                             @endif
                         </div>
+                        @if ($item->combo && $item->combo->items->isNotEmpty())
+                            <ul class="jtc-combo-lines">
+                                @foreach ($item->combo->items as $component)
+                                    @php $componentOptions = $component->variant?->options_map ?? []; @endphp
+                                    <li>{{ $component->product?->name ?? 'Item' }}@if ((float) $component->quantity !== 1.0) × {{ rtrim(rtrim(number_format($component->quantity, 3), '0'), '.') }}@endif @if (! empty($componentOptions))<span>· {{ implode(' / ', $componentOptions) }}</span>@endif</li>
+                                @endforeach
+                            </ul>
+                        @endif
                         <div class="jtc-cart__qty">
                             <button type="button" wire:click="decreaseQty({{ $item->id }})" aria-label="Decrease quantity">−</button>
                             <span>{{ $item->quantity }}</span>

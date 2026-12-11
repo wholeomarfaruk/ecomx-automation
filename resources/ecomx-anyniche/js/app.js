@@ -691,7 +691,8 @@ document.addEventListener('alpine:init', () => {
                 if (e.persisted) this.busy = false;
             });
         },
-        async send(el, checkout, qty = 1) {
+        // comboPicks: a combo product's picks from comboPicker ({ comboItemId: variantId }).
+        async send(el, checkout, qty = 1, comboPicks = null) {
             if (this.busy) return;
             this.busy = true;
 
@@ -720,13 +721,101 @@ document.addEventListener('alpine:init', () => {
 
             const timeout = new Promise((resolve) => setTimeout(() => resolve(false), 15000));
             const ok = await Promise.race([
-                cartManager.addToCart(cart.productId, cart.variantId, qty, checkout),
+                cartManager.addToCart(cart.productId, cart.variantId, qty, checkout, comboPicks),
                 timeout,
             ]).catch(() => false);
 
             if (ok === true && checkout) return;
             this.busy = false;
             this.added = ok === true;
+        },
+    }));
+
+    // Combo product picker (product-gallery-buy-box.blade.php, combo products
+    // only) — the buy box's root x-data, so it also owns the qty stepper the
+    // buy buttons read. `components` comes from ComboConfigurator::components():
+    // 'choose' components get one row of values per attribute; the shopper's
+    // picks stay here in the browser (no round trip per tap) until Add to
+    // cart / Buy now, which sends picks() — { comboItemId: variantId } — to
+    // CartManager::addToCart(), where the server checks them again. Methods
+    // take indexes (component, attribute, value) so the Blade markup never
+    // has to quote attribute names or values into JS.
+    Alpine.data('comboPicker', (components = []) => ({
+        qty: 1,
+        components,
+        sel: {},
+        prompt: false,
+        inc() { this.qty += 1; },
+        dec() { this.qty = Math.max(1, this.qty - 1); },
+        init() {
+            this.components.forEach((c) => {
+                const s = {};
+                // An attribute with one value has nothing to choose.
+                (c.attributes || []).forEach((a) => {
+                    if (a.values.length === 1) s[a.name] = a.values[0].value;
+                });
+                this.sel[c.id] = s;
+            });
+        },
+        attrName(ci, ai) { return this.components[ci].attributes[ai].name; },
+        valueOf(ci, ai, vi) { return this.components[ci].attributes[ai].values[vi].value; },
+        current(ci, ai) { return this.sel[this.components[ci].id]?.[this.attrName(ci, ai)] ?? null; },
+        isPicked(ci, ai, vi) { return this.current(ci, ai) === this.valueOf(ci, ai, vi); },
+        // In stock with this value and every other pick already made on this component.
+        available(ci, ai, vi) {
+            const c = this.components[ci];
+            const attr = this.attrName(ci, ai);
+            const value = this.valueOf(ci, ai, vi);
+            const s = this.sel[c.id] || {};
+            return c.variants.some((v) => v.options[attr] === value
+                && v.stock >= c.qty
+                && Object.entries(s).every(([k, val]) => k === attr || v.options[k] === undefined || v.options[k] === val));
+        },
+        pick(ci, ai, vi) {
+            if (!this.available(ci, ai, vi)) return;
+            const c = this.components[ci];
+            const attr = this.attrName(ci, ai);
+            const s = { ...(this.sel[c.id] || {}), [attr]: this.valueOf(ci, ai, vi) };
+            // Drop other picks the new value no longer has stock with.
+            Object.keys(s).forEach((k) => {
+                if (k === attr) return;
+                const ok = c.variants.some((v) => v.stock >= c.qty && v.options[attr] === s[attr] && v.options[k] === s[k]);
+                if (!ok) delete s[k];
+            });
+            this.sel[c.id] = s;
+            if (this.prompt && this.pending() === 0) this.prompt = false;
+        },
+        variantFor(ci) {
+            const c = this.components[ci];
+            if (c.mode !== 'choose') return null;
+            const s = this.sel[c.id] || {};
+            return c.variants.find((v) => v.stock >= c.qty
+                && Object.keys(v.options).every((k) => s[k] === v.options[k])) || null;
+        },
+        isDone(ci) { return this.components[ci].mode !== 'choose' || this.variantFor(ci) !== null; },
+        pending() { return this.components.filter((c, ci) => !this.isDone(ci)).length; },
+        summary(ci) {
+            const c = this.components[ci];
+            const s = this.sel[c.id] || {};
+            return (c.attributes || []).map((a) => s[a.name]).filter(Boolean).join(' / ');
+        },
+        image(ci) { return this.variantFor(ci)?.image || this.components[ci].image; },
+        // Called by the buy buttons first: every item picked, or show where not.
+        ready() {
+            if (this.pending() === 0) return true;
+            this.prompt = true;
+            const first = this.components.find((c, ci) => !this.isDone(ci));
+            this.$nextTick(() => document.querySelector(`[data-combo-item="${first.id}"]`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+            return false;
+        },
+        picks() {
+            const out = {};
+            this.components.forEach((c, ci) => {
+                const v = this.variantFor(ci);
+                if (v) out[c.id] = v.id;
+            });
+            return out;
         },
     }));
 
