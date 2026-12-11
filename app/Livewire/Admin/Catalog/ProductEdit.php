@@ -41,7 +41,8 @@ class ProductEdit extends Component
     // Combo
     /** @var array<int, array{product_id: string, variant_id: string, allow_variant: bool, product_label: string, quantity: string}> */
     public array $comboItems = [];
-    public string $comboProductSearch = '';
+    /** The Combo tab's "add a product" picker (x-searchable-select) — picking adds it, then it resets. */
+    public string $comboPickProductId = '';
 
     // Gift
     /** @var array<int, array{gift_product_id: string, product_label: string, quantity: string}> */
@@ -242,10 +243,19 @@ class ProductEdit extends Component
         }
     }
 
+    public function updatedComboPickProductId(string $value): void
+    {
+        $this->comboPickProductId = '';
+
+        if ($value !== '') {
+            $this->addComboItem((int) $value);
+        }
+    }
+
+    /** Any active product except combos (no combo inside a combo) and this one. */
     public function addComboItem(int $productId): void
     {
         $product = Product::active()
-            ->where('combo_allowed', true)
             ->where('product_type', '!=', 'combo')
             ->where('id', '!=', $this->productId)
             ->find($productId);
@@ -261,8 +271,6 @@ class ProductEdit extends Component
             'product_label' => $product->name,
             'quantity'      => '1',
         ];
-
-        $this->comboProductSearch = '';
     }
 
     public function removeComboItem(int $index): void
@@ -451,16 +459,15 @@ class ProductEdit extends Component
 
     public function render(): mixed
     {
-        $comboProductOptions = collect();
-        if ($this->comboProductSearch !== '') {
-            $comboProductOptions = Product::active()
-                ->where('combo_allowed', true)
+        // Combo tab's product picker — the list only while that tab is open.
+        $comboProductOptions = $this->activeTab === 'combo' && $this->productType === 'combo'
+            ? Product::active()
                 ->where('product_type', '!=', 'combo')
                 ->where('id', '!=', $this->productId)
-                ->where('name', 'like', "%{$this->comboProductSearch}%")
-                ->limit(10)
-                ->get();
-        }
+                ->orderBy('name')
+                ->get(['id', 'name', 'code'])
+                ->mapWithKeys(fn (Product $p) => [(string) $p->id => $p->name . ($p->code ? " — {$p->code}" : '')])
+            : collect();
 
         $comboProductIds = collect($this->comboItems)->pluck('product_id')->filter()->unique();
         $comboVariantOptions = ProductVariant::active()

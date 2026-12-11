@@ -314,22 +314,12 @@
                     @if($productType !== 'combo')
                         <p class="text-sm text-gray-400">Set Product Type to "Combo" in the General tab to configure components.</p>
                     @else
-                        <div class="relative mb-4">
-                            <input wire:model.live.debounce.300ms="comboProductSearch" type="text"
-                                placeholder="Search products to add…"
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-                            @if($comboProductSearch !== '')
-                                <div class="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                                    @forelse($comboProductOptions as $option)
-                                        <button type="button" wire:click="addComboItem({{ $option->id }})"
-                                            class="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center justify-between">
-                                            <span>{{ $option->name }}</span>
-                                            <span class="text-xs text-gray-400 font-mono">{{ $option->code }}</span>
-                                        </button>
-                                    @empty
-                                        <p class="px-3 py-2 text-xs text-gray-400">No matching products found.</p>
-                                    @endforelse
-                                </div>
+                        <div class="mb-4">
+                            <label class="block text-xs font-medium text-gray-600 mb-1.5">Add a product</label>
+                            @if($activeTab === 'combo')
+                                <x-searchable-select wire:key="combo-pick-{{ $comboProductOptions->count() }}-{{ count($comboItems) }}"
+                                    field="comboPickProductId" :value="$comboPickProductId" :options="$comboProductOptions"
+                                    placeholder="— Select a product to add —" search-placeholder="Search by name or code…" />
                             @endif
                         </div>
 
