@@ -289,6 +289,38 @@ class ProductEdit extends Component
     }
 
     /**
+     * Each tab shows only its own fields' errors, so a failed save from
+     * another tab looked like nothing happened (e.g. a combo with no
+     * components, saved from General). Open the tab with the first error
+     * and say what's wrong.
+     */
+    private function showFirstError(ValidationException $e): void
+    {
+        $field = (string) array_key_first($e->errors());
+
+        $tab = match (true) {
+            str_starts_with($field, 'comboItems') => 'combo',
+            str_starts_with($field, 'giftItems') => 'gift',
+            str_starts_with($field, 'supplier') => 'supplier',
+            str_starts_with($field, 'meta') => 'seo',
+            in_array($field, ['price', 'salePrice', 'purchasePrice', 'comboPrice'], true) => 'pricing',
+            in_array($field, ['weight', 'length', 'width', 'height'], true) => 'shipping',
+            default => 'general',
+        };
+
+        $this->activeTab = $tab;
+        $this->dispatch('toast', ['type' => 'error', 'message' => $e->validator->errors()->first() ?: 'Please fix the highlighted fields.']);
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'comboItems.required_if' => 'Add at least one product to this combo (Combo tab) before saving.',
+            'giftItems.required_if' => 'Add at least one gift product (Gift tab), or untick "Offer free gift".',
+        ];
+    }
+
+    /**
      * Every combo component must say which variant ships: a pinned variant
      * that belongs to that component's own product, or "let customer
      * choose". A variable component with neither would reach orders with no
@@ -365,8 +397,14 @@ class ProductEdit extends Component
 
     public function save(): void
     {
-        $this->validate();
-        $this->validateComboVariants();
+        try {
+            $this->validate();
+            $this->validateComboVariants();
+        } catch (ValidationException $e) {
+            $this->showFirstError($e);
+
+            throw $e;
+        }
 
         $product = Product::findOrFail($this->productId);
 
