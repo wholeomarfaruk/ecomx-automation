@@ -758,14 +758,17 @@ document.addEventListener('alpine:init', () => {
             });
         },
         attrName(ci, ai) { return this.components[ci].attributes[ai].name; },
-        valueOf(ci, ai, vi) { return this.components[ci].attributes[ai].values[vi].value; },
+        // Not "valueOf": that name is on every object's prototype, so Alpine's
+        // scope lookup can resolve it to Object.prototype.valueOf (returns the
+        // data object, never a value) and every option greys out.
+        valueAt(ci, ai, vi) { return this.components[ci].attributes[ai].values[vi].value; },
         current(ci, ai) { return this.sel[this.components[ci].id]?.[this.attrName(ci, ai)] ?? null; },
-        isPicked(ci, ai, vi) { return this.current(ci, ai) === this.valueOf(ci, ai, vi); },
+        isPicked(ci, ai, vi) { return this.current(ci, ai) === this.valueAt(ci, ai, vi); },
         // In stock with this value and every other pick already made on this component.
         available(ci, ai, vi) {
             const c = this.components[ci];
             const attr = this.attrName(ci, ai);
-            const value = this.valueOf(ci, ai, vi);
+            const value = this.valueAt(ci, ai, vi);
             const s = this.sel[c.id] || {};
             return c.variants.some((v) => v.options[attr] === value
                 && v.stock >= c.qty
@@ -775,7 +778,7 @@ document.addEventListener('alpine:init', () => {
             if (!this.available(ci, ai, vi)) return;
             const c = this.components[ci];
             const attr = this.attrName(ci, ai);
-            const s = { ...(this.sel[c.id] || {}), [attr]: this.valueOf(ci, ai, vi) };
+            const s = { ...(this.sel[c.id] || {}), [attr]: this.valueAt(ci, ai, vi) };
             // Drop other picks the new value no longer has stock with.
             Object.keys(s).forEach((k) => {
                 if (k === attr) return;
