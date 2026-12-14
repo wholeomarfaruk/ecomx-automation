@@ -1,0 +1,23 @@
+{
+    "key": "ar-premium-loafer",
+    "name": "AR Emporium — Premium Loafer",
+    "category": "fashion-footwear",
+    "description": "Bangla single-product sales page for a leather loafer: hero with price, pain points, features, size chart, reviews, countdown offer, WhatsApp order form and FAQ.",
+    "preview_image": null,
+    "version": "1.0.0",
+    "author": "AR Emporium",
+    "author_url": null,
+    "status": "active",
+    "source": "system",
+    "capabilities": {
+        "products": false,
+        "packages": false,
+        "delivery_offers": true,
+        "bkash_checkout": false,
+        "whatsapp_order": true,
+        "video_gallery": false,
+        "testimonial_gallery": true
+    },
+    "created_at": "2026-12-14",
+    "updated_at": "2026-12-14"
+}

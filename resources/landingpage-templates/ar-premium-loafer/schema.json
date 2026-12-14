@@ -1,0 +1,485 @@
+{
+    "style": {
+        "label": "Colours",
+        "order": 0,
+        "collapsible": true,
+        "fields": {
+            "green_color": {
+                "type": "color",
+                "label": "Main colour (dark green)",
+                "rules": "nullable|string|max:7",
+                "key": "style.green_color"
+            },
+            "brass_color": {
+                "type": "color",
+                "label": "Accent colour (buttons, prices)",
+                "rules": "nullable|string|max:7",
+                "key": "style.brass_color"
+            }
+        }
+    },
+    "topbar": {
+        "label": "Top Bar",
+        "order": 1,
+        "collapsible": true,
+        "fields": {
+            "text": {
+                "type": "text",
+                "label": "Top bar text",
+                "rules": "nullable|string|max:160",
+                "key": "topbar.text"
+            }
+        }
+    },
+    "hero": {
+        "label": "Hero",
+        "order": 2,
+        "collapsible": true,
+        "fields": {
+            "title": {
+                "type": "text",
+                "label": "Headline",
+                "rules": "required|string|max:160",
+                "key": "hero.title"
+            },
+            "subtitle": {
+                "type": "textarea",
+                "label": "Sub text",
+                "rules": "nullable|string",
+                "key": "hero.subtitle"
+            },
+            "price": {
+                "type": "text",
+                "label": "Price (numbers only, e.g. 1990)",
+                "rules": "required|numeric|min:0",
+                "key": "hero.price"
+            },
+            "old_price": {
+                "type": "text",
+                "label": "Old price (numbers only, empty = no discount shown)",
+                "rules": "nullable|numeric|min:0",
+                "key": "hero.old_price"
+            },
+            "cta_text": {
+                "type": "text",
+                "label": "Button text",
+                "rules": "required|string|max:60",
+                "key": "hero.cta_text"
+            },
+            "image_url": {
+                "type": "media",
+                "label": "Product photo (empty = drawn shoe)",
+                "rules": "nullable|string",
+                "key": "hero.image_url"
+            },
+            "image_caption": {
+                "type": "text",
+                "label": "Text under the photo",
+                "rules": "nullable|string|max:120",
+                "key": "hero.image_caption"
+            },
+            "chips": {
+                "type": "repeater",
+                "label": "Ticks under the button",
+                "key": "hero.chips",
+                "item_noun": "Tick",
+                "default_item": {
+                    "text": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "text",
+                        "type": "text",
+                        "label": "Text"
+                    }
+                ]
+            }
+        }
+    },
+    "pain": {
+        "label": "Problems",
+        "order": 3,
+        "collapsible": true,
+        "fields": {
+            "title": {
+                "type": "text",
+                "label": "Title",
+                "rules": "nullable|string|max:160",
+                "key": "pain.title"
+            },
+            "lead": {
+                "type": "textarea",
+                "label": "Intro",
+                "rules": "nullable|string",
+                "key": "pain.lead"
+            },
+            "items": {
+                "type": "repeater",
+                "label": "Problems",
+                "key": "pain.items",
+                "item_noun": "Problem",
+                "default_item": {
+                    "text": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "text",
+                        "type": "text",
+                        "label": "Problem"
+                    }
+                ]
+            },
+            "fix": {
+                "type": "textarea",
+                "label": "Solution line",
+                "rules": "nullable|string",
+                "key": "pain.fix"
+            }
+        }
+    },
+    "features": {
+        "label": "Features",
+        "order": 4,
+        "collapsible": true,
+        "fields": {
+            "title": {
+                "type": "text",
+                "label": "Title",
+                "rules": "nullable|string|max:160",
+                "key": "features.title"
+            },
+            "lead": {
+                "type": "text",
+                "label": "Intro",
+                "rules": "nullable|string",
+                "key": "features.lead"
+            },
+            "items": {
+                "type": "repeater",
+                "label": "Features",
+                "key": "features.items",
+                "item_noun": "Feature",
+                "default_item": {
+                    "title": "",
+                    "desc": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "title",
+                        "type": "text",
+                        "label": "Title"
+                    },
+                    {
+                        "sub_key": "desc",
+                        "type": "textarea",
+                        "label": "Description"
+                    }
+                ]
+            }
+        }
+    },
+    "size_chart": {
+        "label": "Size Chart",
+        "order": 5,
+        "collapsible": true,
+        "fields": {
+            "title": {
+                "type": "text",
+                "label": "Title",
+                "rules": "nullable|string|max:160",
+                "key": "size_chart.title"
+            },
+            "lead": {
+                "type": "textarea",
+                "label": "Intro",
+                "rules": "nullable|string",
+                "key": "size_chart.lead"
+            },
+            "measure_label": {
+                "type": "text",
+                "label": "Measurement row label",
+                "rules": "nullable|string|max:60",
+                "key": "size_chart.measure_label"
+            },
+            "rows": {
+                "type": "repeater",
+                "label": "Sizes (empty = section hidden)",
+                "key": "size_chart.rows",
+                "item_noun": "Size",
+                "default_item": {
+                    "size": "",
+                    "measure": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "size",
+                        "type": "text",
+                        "label": "Size"
+                    },
+                    {
+                        "sub_key": "measure",
+                        "type": "text",
+                        "label": "Foot length"
+                    }
+                ]
+            },
+            "note": {
+                "type": "textarea",
+                "label": "Note under the chart",
+                "rules": "nullable|string",
+                "key": "size_chart.note"
+            }
+        }
+    },
+    "reviews": {
+        "label": "Customer Reviews",
+        "order": 6,
+        "collapsible": true,
+        "fields": {
+            "title": {
+                "type": "text",
+                "label": "Title",
+                "rules": "nullable|string|max:160",
+                "key": "reviews.title"
+            },
+            "lead": {
+                "type": "text",
+                "label": "Intro",
+                "rules": "nullable|string",
+                "key": "reviews.lead"
+            },
+            "items": {
+                "type": "repeater",
+                "label": "Real customer reviews (empty = section hidden)",
+                "key": "reviews.items",
+                "item_noun": "Review",
+                "default_item": {
+                    "text": "",
+                    "name": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "text",
+                        "type": "textarea",
+                        "label": "Review"
+                    },
+                    {
+                        "sub_key": "name",
+                        "type": "text",
+                        "label": "Name, city"
+                    }
+                ]
+            }
+        }
+    },
+    "offer": {
+        "label": "Offer",
+        "order": 7,
+        "collapsible": true,
+        "fields": {
+            "title": {
+                "type": "text",
+                "label": "Title",
+                "rules": "nullable|string|max:160",
+                "key": "offer.title"
+            },
+            "lead": {
+                "type": "textarea",
+                "label": "Intro",
+                "rules": "nullable|string",
+                "key": "offer.lead"
+            },
+            "show_countdown": {
+                "type": "select",
+                "label": "Countdown to midnight",
+                "rules": "nullable|string|in:yes,no",
+                "key": "offer.show_countdown",
+                "options": {
+                    "yes": "Show",
+                    "no": "Hide"
+                }
+            },
+            "points": {
+                "type": "repeater",
+                "label": "Offer points",
+                "key": "offer.points",
+                "item_noun": "Point",
+                "default_item": {
+                    "text": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "text",
+                        "type": "text",
+                        "label": "Point"
+                    }
+                ]
+            }
+        }
+    },
+    "order": {
+        "label": "Order Form (WhatsApp)",
+        "order": 8,
+        "collapsible": true,
+        "fields": {
+            "whatsapp_number": {
+                "type": "text",
+                "label": "WhatsApp number with country code (e.g. 8801XXXXXXXXX)",
+                "rules": "required|string|max:20",
+                "key": "order.whatsapp_number"
+            },
+            "form_title": {
+                "type": "text",
+                "label": "Form title",
+                "rules": "nullable|string|max:120",
+                "key": "order.form_title"
+            },
+            "product_name": {
+                "type": "text",
+                "label": "Product name (in the WhatsApp message)",
+                "rules": "required|string|max:120",
+                "key": "order.product_name"
+            },
+            "colors": {
+                "type": "repeater",
+                "label": "Colours (empty = no colour field)",
+                "key": "order.colors",
+                "item_noun": "Colour",
+                "default_item": {
+                    "name": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "name",
+                        "type": "text",
+                        "label": "Colour"
+                    }
+                ]
+            },
+            "sizes": {
+                "type": "repeater",
+                "label": "Sizes (empty = no size field)",
+                "key": "order.sizes",
+                "item_noun": "Size",
+                "default_item": {
+                    "size": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "size",
+                        "type": "text",
+                        "label": "Size"
+                    }
+                ]
+            },
+            "default_size": {
+                "type": "text",
+                "label": "Size selected by default",
+                "rules": "nullable|string|max:20",
+                "key": "order.default_size"
+            },
+            "inside_label": {
+                "type": "text",
+                "label": "Delivery area 1 name",
+                "rules": "required|string|max:60",
+                "key": "order.inside_label"
+            },
+            "inside_charge": {
+                "type": "text",
+                "label": "Delivery area 1 charge (numbers only)",
+                "rules": "required|numeric|min:0",
+                "key": "order.inside_charge"
+            },
+            "outside_label": {
+                "type": "text",
+                "label": "Delivery area 2 name",
+                "rules": "required|string|max:60",
+                "key": "order.outside_label"
+            },
+            "outside_charge": {
+                "type": "text",
+                "label": "Delivery area 2 charge (numbers only)",
+                "rules": "required|numeric|min:0",
+                "key": "order.outside_charge"
+            },
+            "button_text": {
+                "type": "text",
+                "label": "Button text",
+                "rules": "required|string|max:60",
+                "key": "order.button_text"
+            },
+            "note": {
+                "type": "textarea",
+                "label": "Note under the button",
+                "rules": "nullable|string",
+                "key": "order.note"
+            }
+        }
+    },
+    "faq": {
+        "label": "FAQ",
+        "order": 9,
+        "collapsible": true,
+        "fields": {
+            "title": {
+                "type": "text",
+                "label": "Title",
+                "rules": "nullable|string|max:160",
+                "key": "faq.title"
+            },
+            "lead": {
+                "type": "text",
+                "label": "Intro",
+                "rules": "nullable|string",
+                "key": "faq.lead"
+            },
+            "items": {
+                "type": "repeater",
+                "label": "Questions",
+                "key": "faq.items",
+                "item_noun": "Question",
+                "default_item": {
+                    "question": "",
+                    "answer": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "question",
+                        "type": "text",
+                        "label": "Question"
+                    },
+                    {
+                        "sub_key": "answer",
+                        "type": "textarea",
+                        "label": "Answer"
+                    }
+                ]
+            }
+        }
+    },
+    "footer": {
+        "label": "Footer",
+        "order": 10,
+        "collapsible": true,
+        "fields": {
+            "brand": {
+                "type": "text",
+                "label": "Brand name",
+                "rules": "required|string|max:60",
+                "key": "footer.brand"
+            },
+            "phone": {
+                "type": "text",
+                "label": "Phone / WhatsApp shown in footer",
+                "rules": "nullable|string|max:30",
+                "key": "footer.phone"
+            },
+            "copyright": {
+                "type": "text",
+                "label": "Copyright line",
+                "rules": "nullable|string|max:120",
+                "key": "footer.copyright"
+            }
+        }
+    }
+}
