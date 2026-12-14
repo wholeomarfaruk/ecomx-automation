@@ -265,9 +265,8 @@ class ProductGalleryBuyBox extends Component
             ->values();
 
         $videos = collect($p->video_ids ?? [])
-            ->map(fn ($id) => file_path($id))
-            ->filter()
-            ->map(fn ($url) => ['img' => $url, 'video' => true]);
+            ->map(fn ($id) => $this->videoMedia($id))
+            ->filter();
 
         return $media->concat($videos)->all();
     }
@@ -283,10 +282,34 @@ class ProductGalleryBuyBox extends Component
     {
         return $variant->media
             ->sortBy('sort_order')
-            ->map(fn ($vm) => $vm->media ? ['img' => file_path($vm->media_id), 'video' => $vm->media->type === 'video'] : null)
+            ->map(fn ($vm) => match (true) {
+                ! $vm->media => null,
+                $vm->media->type === 'video' => $this->videoMedia($vm->media_id),
+                default => ['img' => file_path($vm->media_id), 'video' => false],
+            })
             ->filter()
             ->values()
             ->all();
+    }
+
+    /**
+     * A gallery entry for a video: 'img' is the video file itself (the page
+     * shows its first frame in a <video>, never an <img>), 'poster' its
+     * uploaded thumbnail. file_path() falls back to the original file when
+     * there's no thumbnail — for a video that's the .mp4, which can't be a
+     * poster, so the poster is dropped then.
+     */
+    private function videoMedia(int|string $id): ?array
+    {
+        $src = file_path($id);
+
+        if (! $src) {
+            return null;
+        }
+
+        $poster = file_path($id, 'thumbnail');
+
+        return ['img' => $src, 'video' => true, 'poster' => $poster !== $src ? $poster : null];
     }
 
     /**

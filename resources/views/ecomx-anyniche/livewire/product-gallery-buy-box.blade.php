@@ -9,7 +9,12 @@
         <div class="jtc-gallery__thumbs no-scrollbar" x-data="gallerySwiperThumbs({{ $activeIndex }})" wire:key="gallery-thumbs-{{ md5(json_encode($media)) }}">
             @foreach($media as $i => $m)
                 <button type="button" class="jtc-gallery__thumb" :class="active === {{ $i }} && 'is-active'" @click="goto({{ $i }})">
-                    <img src="{{ $m['img'] }}" alt="">
+                    @if($m['video'])
+                        {{-- A video's first frame (or its thumbnail) — an <img> of an .mp4 is a broken image --}}
+                        <video src="{{ $m['img'] }}#t=0.1" @if($m['poster'] ?? null) poster="{{ $m['poster'] }}" @endif muted playsinline preload="metadata" tabindex="-1"></video>
+                    @else
+                        <img src="{{ $m['img'] }}" alt="">
+                    @endif
                     @if($m['video'])
                         <span class="jtc-gallery__play"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M8 5v14l11-7z"></path></svg></span>
                     @endif
@@ -20,7 +25,11 @@
             <div class="swiper-wrapper">
                 @foreach($media as $i => $m)
                     <a class="swiper-slide" href="{{ $m['img'] }}" data-fancybox="pdp-gallery" @if($m['video']) data-type="html5video" @endif>
-                        <img src="{{ $m['img'] }}" alt="{{ $product['name'] }}">
+                        @if($m['video'])
+                            <video src="{{ $m['img'] }}#t=0.1" @if($m['poster'] ?? null) poster="{{ $m['poster'] }}" @endif muted playsinline preload="metadata"></video>
+                        @else
+                            <img src="{{ $m['img'] }}" alt="{{ $product['name'] }}">
+                        @endif
                         @if($m['video'])
                             <span class="jtc-gallery__play jtc-gallery__play--lg"><svg viewBox="0 0 24 24" fill="currentColor" width="28" height="28"><path d="M8 5v14l11-7z"></path></svg></span>
                         @endif

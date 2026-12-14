@@ -29,7 +29,8 @@
     cursor: pointer;
     padding: 0;
     &.is-active { border-color: $blue; }
-    img { width: 100%; height: 100%; object-fit: cover; }
+    img, video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    video { pointer-events: none; }
   }
   &__play {
     position: absolute; inset: 0;
