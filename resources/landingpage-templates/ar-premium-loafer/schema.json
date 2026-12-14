@@ -68,9 +68,25 @@
             },
             "image_url": {
                 "type": "media",
-                "label": "Product photo (empty = drawn shoe)",
+                "label": "Product photo (first slide; empty = drawn shoe)",
                 "rules": "nullable|string",
                 "key": "hero.image_url"
+            },
+            "images": {
+                "type": "repeater",
+                "label": "More product photos (hero slider)",
+                "key": "hero.images",
+                "item_noun": "Photo",
+                "default_item": {
+                    "image": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "image",
+                        "type": "media",
+                        "label": "Photo"
+                    }
+                ]
             },
             "image_caption": {
                 "type": "text",
@@ -178,9 +194,50 @@
             }
         }
     },
+    "gallery": {
+        "label": "Photo Gallery",
+        "order": 5,
+        "collapsible": true,
+        "fields": {
+            "title": {
+                "type": "text",
+                "label": "Title",
+                "rules": "nullable|string|max:160",
+                "key": "gallery.title"
+            },
+            "lead": {
+                "type": "textarea",
+                "label": "Intro",
+                "rules": "nullable|string",
+                "key": "gallery.lead"
+            },
+            "items": {
+                "type": "repeater",
+                "label": "Photos (empty = section hidden)",
+                "key": "gallery.items",
+                "item_noun": "Photo",
+                "default_item": {
+                    "image": "",
+                    "caption": ""
+                },
+                "item_schema": [
+                    {
+                        "sub_key": "image",
+                        "type": "media",
+                        "label": "Photo"
+                    },
+                    {
+                        "sub_key": "caption",
+                        "type": "text",
+                        "label": "Caption (optional, for zoom/alt)"
+                    }
+                ]
+            }
+        }
+    },
     "size_chart": {
         "label": "Size Chart",
-        "order": 5,
+        "order": 6,
         "collapsible": true,
         "fields": {
             "title": {
@@ -233,7 +290,7 @@
     },
     "reviews": {
         "label": "Customer Reviews",
-        "order": 6,
+        "order": 7,
         "collapsible": true,
         "fields": {
             "title": {
@@ -274,7 +331,7 @@
     },
     "offer": {
         "label": "Offer",
-        "order": 7,
+        "order": 8,
         "collapsible": true,
         "fields": {
             "title": {
@@ -319,7 +376,7 @@
     },
     "order": {
         "label": "Order Form (WhatsApp)",
-        "order": 8,
+        "order": 9,
         "collapsible": true,
         "fields": {
             "whatsapp_number": {
@@ -418,7 +475,7 @@
     },
     "faq": {
         "label": "FAQ",
-        "order": 9,
+        "order": 10,
         "collapsible": true,
         "fields": {
             "title": {
@@ -459,7 +516,7 @@
     },
     "footer": {
         "label": "Footer",
-        "order": 10,
+        "order": 11,
         "collapsible": true,
         "fields": {
             "brand": {

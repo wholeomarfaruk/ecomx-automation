@@ -34,6 +34,15 @@
     $chips = $list($data->hero->chips ?? [])->filter(fn ($i) => trim($i->text ?? '') !== '');
     $painItems = $list($data->pain->items ?? [])->filter(fn ($i) => trim($i->text ?? '') !== '');
     $features = $list($data->features->items ?? [])->filter(fn ($i) => trim($i->title ?? '') !== '');
+    // Hero slider: the single "Product photo" stays the first slide (pages saved
+    // before the slider existed keep working), then any extra photos.
+    $heroSlides = collect([$data->hero->image_url ?? ''])
+        ->concat($list($data->hero->images ?? [])->pluck('image'))
+        ->map(fn ($src) => trim((string) $src))->filter()->unique()->values();
+    $galleryImages = $list($data->gallery->items ?? [])
+        ->filter(fn ($i) => trim($i->image ?? '') !== '')->values();
+    // Mobile gallery: 2 columns x up to 3 rows per slide.
+    $galleryRows = max(1, min(3, (int) ceil($galleryImages->count() / 2)));
     $sizeRows = $list($data->size_chart->rows ?? [])->filter(fn ($i) => trim($i->size ?? '') !== '');
     $reviews = $list($data->reviews->items ?? [])->filter(fn ($i) => trim($i->text ?? '') !== '');
     $offerPoints = $list($data->offer->points ?? [])->filter(fn ($i) => trim($i->text ?? '') !== '');
@@ -82,7 +91,32 @@ body{margin:0;background:var(--bg);color:var(--text)}
 .arpl .chips{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:20px;font-size:15px;color:#cfd9d1}
 .arpl .chips i{font-style:normal;color:var(--brass);margin-right:6px}
 .arpl .shoe{background:var(--green2);border-radius:14px;padding:18px}
-.arpl .shoe svg,.arpl .shoe img{width:100%;height:auto;display:block;border-radius:8px}
+.arpl .shoe svg{width:100%;height:auto;display:block;border-radius:8px}
+/* Carousel (hero slider + gallery): native scroll-snap track, autoplay/dots in the script below. */
+.arpl .hero .w>*,.arpl .car{min-width:0}
+.arpl .car{position:relative;--gap:0px}
+.arpl .car__track{display:grid;grid-auto-flow:column;grid-auto-columns:100%;gap:var(--gap);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.arpl .car__track::-webkit-scrollbar{display:none}
+.arpl .car__item{display:block;scroll-snap-align:start;aspect-ratio:1;border-radius:8px;overflow:hidden;background:rgba(0,0,0,.08);cursor:zoom-in}
+.arpl .car__item img{width:100%;height:100%;object-fit:cover;display:block}
+.arpl .car__dots{display:flex;justify-content:center;gap:7px;margin-top:12px}
+.arpl .car__dots button{width:8px;height:8px;border-radius:99px;border:0;padding:0;background:currentColor;opacity:.3;cursor:pointer;transition:all .2s}
+.arpl .car__dots button.on{opacity:1;width:22px;background:var(--brass)}
+.arpl .shoe .car__dots{color:#cfd9d1}
+.arpl .car--grid{--gap:14px;color:var(--mute)}
+.arpl .car--grid .car__track{grid-template-rows:1fr;grid-auto-columns:calc((100% - 2 * var(--gap)) / 3)}
+.arpl .car--grid .car__item{border-radius:10px;border:1px solid var(--line)}
+/* Lightbox */
+.arpl .lb{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(8,14,11,.94);color:#fff;overscroll-behavior:contain;touch-action:pan-y}
+.arpl .lb::backdrop{background:transparent}
+.arpl .lb[open]{display:flex;align-items:center;justify-content:center}
+.arpl .lb img{max-width:calc(100% - 24px);max-height:calc(100% - 110px);object-fit:contain;user-select:none;-webkit-user-drag:none}
+.arpl .lb button{position:absolute;border:0;border-radius:99px;background:rgba(255,255,255,.14);color:#fff;width:46px;height:46px;font-size:24px;line-height:1;cursor:pointer}
+.arpl .lb button:hover{background:rgba(255,255,255,.26)}
+.arpl .lb__close{top:14px;right:14px}
+.arpl .lb__prev{left:14px;top:50%;transform:translateY(-50%)}
+.arpl .lb__next{right:14px;top:50%;transform:translateY(-50%)}
+.arpl .lb__count{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:15px;color:#cfd9d1}
 .arpl .tag{display:block;text-align:center;color:#cfd9d1;font-size:14px;margin-top:8px}
 .arpl .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .arpl .c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px}
@@ -129,6 +163,9 @@ body{margin:0;background:var(--bg);color:var(--text)}
 .arpl .sticky{display:none}
 @media (max-width:760px){
 .arpl .hero .w,.arpl .offer .w,.arpl .g3{grid-template-columns:1fr}
+.arpl .car--grid{--gap:10px}
+.arpl .car--grid .car__track{grid-template-rows:repeat(var(--rows,3),auto);grid-auto-columns:calc((100% - var(--gap)) / 2)}
+.arpl .lb__prev,.arpl .lb__next{display:none}
 .arpl section{padding:42px 0}
 .arpl .sticky{display:flex;position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);z-index:9;gap:10px;align-items:center;justify-content:space-between}
 .arpl .sticky b{color:var(--brass);font:800 22px "Noto Serif Bengali",serif}
@@ -160,8 +197,17 @@ body{margin:0;background:var(--bg);color:var(--text)}
             @endif
         </div>
         <div class="shoe">
-            @if(trim($data->hero->image_url ?? '') !== '')
-                <img src="{{ $data->hero->image_url }}" alt="{{ $productName }}" fetchpriority="high">
+            @if($heroSlides->isNotEmpty())
+                <div class="car" data-arpl-car data-autoplay="4500">
+                    <div class="car__track" data-arpl-track>
+                        @foreach($heroSlides as $i => $src)
+                            <a class="car__item" href="{{ $src }}" data-arpl-zoom="hero">
+                                <img src="{{ $src }}" alt="{{ $productName }}" @if($i === 0) fetchpriority="high" @else loading="lazy" @endif>
+                            </a>
+                        @endforeach
+                    </div>
+                    <div class="car__dots" data-arpl-dots></div>
+                </div>
             @else
                 {{-- Drawn loafer — shown until a real product photo is picked. --}}
                 <svg viewBox="0 0 400 220" role="img" aria-label="{{ $productName }}">
@@ -203,6 +249,26 @@ body{margin:0;background:var(--bg);color:var(--text)}
                 @foreach($features as $item)
                     <div class="c"><h3>{{ $item->title }}</h3>@if(trim($item->desc ?? '') !== '')<p>{{ $item->desc }}</p>@endif</div>
                 @endforeach
+            </div>
+        </div>
+    </section>
+@endif
+
+{{-- Photo gallery: 3 per view on desktop, 2x3 grid per slide on phones; tap to zoom. --}}
+@if($galleryImages->isNotEmpty())
+    <section style="padding-top:0">
+        <div class="w">
+            @if(trim($data->gallery->title ?? '') !== '')<h2>{{ $data->gallery->title }}</h2>@endif
+            @if(trim($data->gallery->lead ?? '') !== '')<p class="lead">{{ $data->gallery->lead }}</p>@endif
+            <div class="car car--grid" data-arpl-car data-autoplay="3500" style="--rows:{{ $galleryRows }}">
+                <div class="car__track" data-arpl-track>
+                    @foreach($galleryImages as $item)
+                        <a class="car__item" href="{{ $item->image }}" data-arpl-zoom="gallery">
+                            <img src="{{ $item->image }}" alt="{{ trim($item->caption ?? '') ?: $productName }}" loading="lazy">
+                        </a>
+                    @endforeach
+                </div>
+                <div class="car__dots" data-arpl-dots></div>
             </div>
         </div>
     </section>
@@ -314,6 +380,14 @@ body{margin:0;background:var(--bg);color:var(--text)}
     @if(trim($data->footer->copyright ?? '') !== '')<br>{{ $data->footer->copyright }}@endif
 </footer>
 
+<dialog class="lb" data-arpl-lb aria-label="ছবি">
+    <img data-arpl-lb-img alt="">
+    <button type="button" class="lb__close" data-arpl-lb-close aria-label="বন্ধ করুন">✕</button>
+    <button type="button" class="lb__prev" data-arpl-lb-prev aria-label="আগের ছবি">‹</button>
+    <button type="button" class="lb__next" data-arpl-lb-next aria-label="পরের ছবি">›</button>
+    <span class="lb__count" data-arpl-lb-count></span>
+</dialog>
+
 <div class="sticky"><b>{{ $money($price) }}</b><a class="btn" href="#order">অর্ডার করুন</a></div>
 
 <script>
@@ -345,6 +419,127 @@ body{margin:0;background:var(--bg);color:var(--text)}
         };
         tick();
         setInterval(tick, 1000);
+    }
+
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var isPhone = window.matchMedia('(max-width: 760px)');
+
+    // Carousels: scroll-snap tracks with dots and an autoplay loop that only
+    // runs while on screen, pauses while touched/hovered, and is off for
+    // reduced-motion users. Desktop gallery moves one image at a time; the
+    // phone gallery and the hero move a whole slide.
+    var lightboxOpen = false;
+    root.querySelectorAll('[data-arpl-car]').forEach(function (car) {
+        var track = car.querySelector('[data-arpl-track]');
+        var dotsEl = car.querySelector('[data-arpl-dots]');
+        var gap = function () { return parseFloat(getComputedStyle(track).columnGap) || 0; };
+        var step = function () {
+            var first = track.firstElementChild;
+            if (!first) return track.clientWidth;
+            var oneColumn = first.getBoundingClientRect().width + gap();
+            var wholeSlide = car.classList.contains('car--grid') && isPhone.matches;
+            return wholeSlide ? track.clientWidth + gap() : oneColumn;
+        };
+        var stops = function () { return Math.max(1, Math.round((track.scrollWidth - track.clientWidth) / step()) + 1); };
+        var current = function () { return Math.round(track.scrollLeft / step()); };
+        var go = function (i) { track.scrollTo({ left: i * step(), behavior: reduceMotion ? 'auto' : 'smooth' }); };
+
+        var renderDots = function () {
+            if (!dotsEl) return;
+            var n = stops();
+            dotsEl.innerHTML = '';
+            dotsEl.hidden = n < 2;
+            for (var i = 0; i < n; i++) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.setAttribute('aria-label', 'স্লাইড ' + bn(i + 1));
+                b.addEventListener('click', go.bind(null, i));
+                dotsEl.appendChild(b);
+            }
+            markDot();
+        };
+        var markDot = function () {
+            if (!dotsEl) return;
+            var at = current();
+            Array.prototype.forEach.call(dotsEl.children, function (b, i) { b.classList.toggle('on', i === at); });
+        };
+        var dotTimer;
+        track.addEventListener('scroll', function () { clearTimeout(dotTimer); dotTimer = setTimeout(markDot, 60); }, { passive: true });
+        window.addEventListener('resize', renderDots);
+        renderDots();
+
+        var delay = parseInt(car.dataset.autoplay, 10);
+        if (!delay || reduceMotion) return;
+        var visible = false, held = false, resumeTimer;
+        var hold = function () { held = true; clearTimeout(resumeTimer); };
+        var release = function (after) { clearTimeout(resumeTimer); resumeTimer = setTimeout(function () { held = false; }, after); };
+        car.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hold(); });
+        car.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') release(0); });
+        track.addEventListener('touchstart', hold, { passive: true });
+        track.addEventListener('touchend', function () { release(5000); }, { passive: true });
+        new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }, { threshold: 0.4 }).observe(car);
+        setInterval(function () {
+            if (!visible || held || lightboxOpen || document.hidden || stops() < 2) return;
+            go(current() + 1 >= stops() ? 0 : current() + 1);
+        }, delay);
+    });
+
+    // Lightbox: one native <dialog> for every [data-arpl-zoom] group. Opening
+    // pushes a history entry so the phone/browser Back button closes it.
+    var lb = root.querySelector('[data-arpl-lb]');
+    if (lb && typeof lb.showModal === 'function') {
+        var lbImg = lb.querySelector('[data-arpl-lb-img]');
+        var lbCount = lb.querySelector('[data-arpl-lb-count]');
+        var group = [], index = 0;
+        var show = function (i) {
+            index = (i + group.length) % group.length;
+            lbImg.src = group[index].getAttribute('href');
+            lbImg.alt = (group[index].querySelector('img') || {}).alt || '';
+            lbCount.textContent = group.length > 1 ? bn(index + 1) + ' / ' + bn(group.length) : '';
+            lb.querySelector('[data-arpl-lb-prev]').hidden = lb.querySelector('[data-arpl-lb-next]').hidden = group.length < 2;
+        };
+        var open = function (name, link) {
+            group = Array.prototype.slice.call(root.querySelectorAll('[data-arpl-zoom="' + name + '"]'));
+            show(group.indexOf(link));
+            if (!lb.open) {
+                lb.showModal();
+                lightboxOpen = true;
+                history.pushState({ arplLightbox: true }, '');
+            }
+        };
+        var close = function () {
+            if (history.state && history.state.arplLightbox) history.back(); // popstate below closes it
+            else if (lb.open) lb.close();
+        };
+        lb.addEventListener('close', function () { lightboxOpen = false; lbImg.removeAttribute('src'); });
+        window.addEventListener('popstate', function () { if (lb.open) lb.close(); });
+        lb.addEventListener('cancel', function (e) { e.preventDefault(); close(); }); // Esc
+        lb.querySelector('[data-arpl-lb-close]').addEventListener('click', close);
+        lb.querySelector('[data-arpl-lb-prev]').addEventListener('click', function () { show(index - 1); });
+        lb.querySelector('[data-arpl-lb-next]').addEventListener('click', function () { show(index + 1); });
+        var swiped = false;
+        lb.addEventListener('click', function (e) {
+            if (swiped) { swiped = false; return; } // a swipe isn't a backdrop click
+            if (e.target === lb) close();
+        });
+        lb.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowLeft') show(index - 1);
+            if (e.key === 'ArrowRight') show(index + 1);
+        });
+        var startX = null;
+        lb.addEventListener('pointerdown', function (e) { startX = e.clientX; swiped = false; });
+        lb.addEventListener('pointerup', function (e) {
+            if (startX === null || group.length < 2) return;
+            var dx = e.clientX - startX;
+            startX = null;
+            if (Math.abs(dx) > 50) { swiped = true; show(index + (dx < 0 ? 1 : -1)); }
+        });
+        root.addEventListener('click', function (e) {
+            var link = e.target.closest('[data-arpl-zoom]');
+            if (!link) return;
+            e.preventDefault();
+            open(link.dataset.arplZoom, link);
+        });
     }
 
     var form = root.querySelector('[data-arpl-form]');
