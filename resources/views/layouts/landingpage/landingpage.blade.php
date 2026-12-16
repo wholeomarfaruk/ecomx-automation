@@ -1,4 +1,16 @@
 @props(['title' => null, 'metaDescription' => null, 'metaImage' => null])
+@php
+    // Site favicon (Settings → site_favicon), same as the storefront layouts.
+    // Never let a missing/broken favicon setting break page rendering.
+    $faviconUrl = null;
+    try {
+        if ($faviconId = \App\Models\Setting::get('site_favicon')) {
+            $faviconUrl = file_path($faviconId);
+        }
+    } catch (\Throwable $e) {
+        $faviconUrl = null;
+    }
+@endphp
 <!DOCTYPE html>
 <html lang="en" x-data>
 <head>
@@ -11,6 +23,10 @@
     <title>{{ $title ?? 'Landing Page' }}</title>
     @if(!empty($metaDescription ?? ''))<meta name="description" content="{{ $metaDescription }}">@endif
     @if(!empty($metaImage ?? ''))<meta property="og:image" content="{{ $metaImage }}">@endif
+    @if($faviconUrl)
+        <link rel="icon" href="{{ $faviconUrl }}">
+        <link rel="apple-touch-icon" href="{{ $faviconUrl }}">
+    @endif
 
     {{-- Common webfont for fragment templates. --}}
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
