@@ -43,8 +43,8 @@
         ->filter(fn ($i) => trim($i->image ?? '') !== '')->values();
     // Mobile gallery: 2 columns x up to 3 rows per slide.
     $galleryRows = max(1, min(3, (int) ceil($galleryImages->count() / 2)));
-    $sizeRows = $list($data->size_chart->rows ?? [])->filter(fn ($i) => trim($i->size ?? '') !== '');
-    $reviews = $list($data->reviews->items ?? [])->filter(fn ($i) => trim($i->text ?? '') !== '');
+    $sizeChartImage = trim((string) ($data->size_chart->image ?? ''));
+    $reviews = $list($data->reviews->items ?? [])->filter(fn ($i) => trim($i->image ?? '') !== '')->values();
     $offerPoints = $list($data->offer->points ?? [])->filter(fn ($i) => trim($i->text ?? '') !== '');
     $faqs = $list($data->faq->items ?? [])->filter(fn ($i) => trim($i->question ?? '') !== '');
 
@@ -128,14 +128,13 @@ body{margin:0;background:var(--bg);color:var(--text)}
 .arpl .pain li{padding-left:30px;position:relative}
 .arpl .pain li:before{content:"✕";position:absolute;left:0;color:#ff8f86;font-weight:700}
 .arpl .pain .fix{background:var(--green2);border-left:4px solid var(--brass);padding:16px 20px;border-radius:6px;font-weight:600}
-.arpl .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
-.arpl table{border-collapse:collapse;width:100%;min-width:420px;text-align:center}
-.arpl th,.arpl td{padding:12px 14px;border-bottom:1px solid var(--line)}
-.arpl th{background:var(--green);color:#f4f1e6;font-weight:600}
-.arpl tr:last-child td{border-bottom:0}
-.arpl .rv p{font-size:16px;color:var(--text);margin:8px 0 10px}
-.arpl .st{color:#d79a14;letter-spacing:2px}
-.arpl .rv small{color:var(--mute)}
+.arpl .szc{display:block;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);cursor:zoom-in}
+.arpl .szc img{width:100%;height:auto;display:block}
+/* Review screenshots: 3 per view, natural height so no text gets cropped. */
+.arpl .car--rev{--gap:14px;color:var(--mute)}
+.arpl .car--rev .car__track{grid-auto-columns:calc((100% - 2 * var(--gap)) / 3);align-items:start}
+.arpl .car--rev .car__item{aspect-ratio:auto;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.arpl .car--rev .car__item img{height:auto}
 .arpl .offer{background:var(--green);color:#f4f1e6}
 .arpl .offer .w{display:grid;grid-template-columns:.9fr 1.1fr;gap:36px;align-items:start}
 .arpl .offer .lead{color:#cfd9d1}
@@ -165,6 +164,8 @@ body{margin:0;background:var(--bg);color:var(--text)}
 .arpl .hero .w,.arpl .offer .w,.arpl .g3{grid-template-columns:1fr}
 .arpl .car--grid{--gap:10px}
 .arpl .car--grid .car__track{grid-template-rows:repeat(var(--rows,3),auto);grid-auto-columns:calc((100% - var(--gap)) / 2)}
+.arpl .car--rev{--gap:10px}
+.arpl .car--rev .car__track{grid-auto-columns:calc((100% - var(--gap)) / 2)}
 .arpl .lb__prev,.arpl .lb__next{display:none}
 .arpl section{padding:42px 0}
 .arpl .sticky{display:flex;position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);z-index:9;gap:10px;align-items:center;justify-content:space-between}
@@ -274,36 +275,35 @@ body{margin:0;background:var(--bg);color:var(--text)}
     </section>
 @endif
 
-@if($sizeRows->isNotEmpty())
+{{-- Size chart is one admin-uploaded image (tap to zoom); the section stays hidden without it. --}}
+@if($sizeChartImage !== '')
     <section style="padding-top:0">
         <div class="w">
             <h2>{{ $data->size_chart->title ?? '' }}</h2>
             @if(trim($data->size_chart->lead ?? '') !== '')<p class="lead">{{ $data->size_chart->lead }}</p>@endif
-            <div class="tw">
-                <table>
-                    <tr><th>সাইজ</th>@foreach($sizeRows as $row)<th>{{ $row->size }}</th>@endforeach</tr>
-                    <tr><td>{{ $data->size_chart->measure_label ?? '' }}</td>@foreach($sizeRows as $row)<td>{{ $row->measure ?? '' }}</td>@endforeach</tr>
-                </table>
-            </div>
+            <a class="szc" href="{{ $sizeChartImage }}" data-arpl-zoom="size">
+                <img src="{{ $sizeChartImage }}" alt="{{ trim($data->size_chart->title ?? '') ?: 'সাইজ চার্ট' }}" loading="lazy">
+            </a>
             @if(trim($data->size_chart->note ?? '') !== '')<p class="note" style="text-align:left;margin-top:10px">{{ $data->size_chart->note }}</p>@endif
         </div>
     </section>
 @endif
 
-{{-- Only real reviews entered by the admin — the section stays hidden until there are some. --}}
+{{-- Real review screenshots uploaded by the admin: 3 per view on desktop, 2 on phones, auto-slide, tap to zoom. Hidden until there are some. --}}
 @if($reviews->isNotEmpty())
     <section style="background:var(--card);border-block:1px solid var(--line)">
         <div class="w">
             <h2>{{ $data->reviews->title ?? '' }}</h2>
             @if(trim($data->reviews->lead ?? '') !== '')<p class="lead">{{ $data->reviews->lead }}</p>@endif
-            <div class="g3">
-                @foreach($reviews as $item)
-                    <div class="c rv">
-                        <div class="st" aria-hidden="true">★★★★★</div>
-                        <p>{{ $item->text }}</p>
-                        @if(trim($item->name ?? '') !== '')<small>— {{ $item->name }}</small>@endif
-                    </div>
-                @endforeach
+            <div class="car car--rev" data-arpl-car data-autoplay="3500">
+                <div class="car__track" data-arpl-track>
+                    @foreach($reviews as $i => $item)
+                        <a class="car__item" href="{{ $item->image }}" data-arpl-zoom="reviews">
+                            <img src="{{ $item->image }}" alt="{{ trim($item->caption ?? '') ?: 'গ্রাহকের রিভিউ ' . $bn($i + 1) }}" loading="lazy">
+                        </a>
+                    @endforeach
+                </div>
+                <div class="car__dots" data-arpl-dots></div>
             </div>
         </div>
     </section>

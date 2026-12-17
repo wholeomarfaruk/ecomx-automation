@@ -252,33 +252,11 @@
                 "rules": "nullable|string",
                 "key": "size_chart.lead"
             },
-            "measure_label": {
-                "type": "text",
-                "label": "Measurement row label",
-                "rules": "nullable|string|max:60",
-                "key": "size_chart.measure_label"
-            },
-            "rows": {
-                "type": "repeater",
-                "label": "Sizes (empty = section hidden)",
-                "key": "size_chart.rows",
-                "item_noun": "Size",
-                "default_item": {
-                    "size": "",
-                    "measure": ""
-                },
-                "item_schema": [
-                    {
-                        "sub_key": "size",
-                        "type": "text",
-                        "label": "Size"
-                    },
-                    {
-                        "sub_key": "measure",
-                        "type": "text",
-                        "label": "Foot length"
-                    }
-                ]
+            "image": {
+                "type": "media",
+                "label": "Size chart image (empty = section hidden)",
+                "rules": "nullable|string",
+                "key": "size_chart.image"
             },
             "note": {
                 "type": "textarea",
@@ -307,23 +285,23 @@
             },
             "items": {
                 "type": "repeater",
-                "label": "Real customer reviews (empty = section hidden)",
+                "label": "Customer review screenshots (empty = section hidden)",
                 "key": "reviews.items",
-                "item_noun": "Review",
+                "item_noun": "Review image",
                 "default_item": {
-                    "text": "",
-                    "name": ""
+                    "image": "",
+                    "caption": ""
                 },
                 "item_schema": [
                     {
-                        "sub_key": "text",
-                        "type": "textarea",
-                        "label": "Review"
+                        "sub_key": "image",
+                        "type": "media",
+                        "label": "Review image"
                     },
                     {
-                        "sub_key": "name",
+                        "sub_key": "caption",
                         "type": "text",
-                        "label": "Name, city"
+                        "label": "Caption (optional, for zoom/alt)"
                     }
                 ]
             }
