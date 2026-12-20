@@ -79,7 +79,7 @@ final class DispatchMarketingEventJob implements ShouldQueue
 
         $this->logOnOrderTimeline($event, $destinationKey, $result);
 
-        if (! $result->success) {
+        if (! $result->success && $result->status !== 'skipped') {
             Log::channel('marketing')->warning("Marketing delivery to [{$destinationKey}] failed", [
                 'event' => $event->eventName(),
                 'event_id' => $event->eventId(),
@@ -136,6 +136,11 @@ final class DispatchMarketingEventJob implements ShouldQueue
             return;
         }
 
+        // Nothing was sent, so there's nothing to report on the order.
+        if ($result->status === 'skipped') {
+            return;
+        }
+
         try {
             $order = Order::find((int) $event->orderId);
 
@@ -143,7 +148,11 @@ final class DispatchMarketingEventJob implements ShouldQueue
                 return;
             }
 
-            $label = $destinationKey === 'meta' ? 'Meta Conversions API' : $destinationKey;
+            $label = match ($destinationKey) {
+                'meta' => 'Meta Conversions API',
+                'tiktok' => 'TikTok Events API',
+                default => $destinationKey,
+            };
             $source = $event instanceof CustomChatPurchaseEvent ? $event->actionSource() : 'website';
 
             activity('marketing')

@@ -801,13 +801,51 @@
 
                             {{-- TikTok --}}
                             <div class="border-t border-gray-100 pt-4">
-                                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">TikTok Pixel</p>
-                                <div class="max-w-sm">
-                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Pixel ID</label>
-                                    <input wire:model="tiktok_pixel_id" type="text" placeholder="e.g. CXXXXXXXXXXXXXXXXXXX"
-                                        class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm font-mono focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-                                    @error('tiktok_pixel_id') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
-                                    <p class="text-xs text-gray-400 mt-1.5">Stored for reference — no TikTok Events API integration is wired up yet.</p>
+                                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">TikTok</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Pixel ID</label>
+                                        <input wire:model="tiktok_pixel_id" type="text" placeholder="e.g. CXXXXXXXXXXXXXXXXXXX"
+                                            class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm font-mono focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                                        @error('tiktok_pixel_id') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Access Token</label>
+                                        <input wire:model="tiktok_access_token" type="password" placeholder="Events API access token" autocomplete="new-password"
+                                            class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm font-mono focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                                        @error('tiktok_access_token') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                                        <p class="text-xs text-gray-400 mt-1.5">Used for server-side Events API calls.</p>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Test Event Code</label>
+                                        <input wire:model="tiktok_test_event_code" type="text" placeholder="e.g. TEST12345"
+                                            class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm font-mono focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                                        @error('tiktok_test_event_code') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div class="flex items-center justify-between gap-4 rounded-xl border border-gray-200 px-4 py-3 self-end
+                                        {{ $tiktok_send_page_views ? 'bg-gray-50' : 'bg-white' }}">
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-800">Send PageView</p>
+                                            <p class="text-xs text-gray-400 mt-0.5">Every page load, as TikTok "Pageview"</p>
+                                        </div>
+                                        <button wire:click="$toggle('tiktok_send_page_views')" type="button"
+                                            class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-all focus:outline-none
+                                                {{ $tiktok_send_page_views ? 'bg-violet-500 ring-2 ring-violet-200' : 'bg-gray-300' }}">
+                                            <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform
+                                                {{ $tiktok_send_page_views ? 'translate-x-6' : 'translate-x-1' }}"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <p class="text-xs text-gray-400 mt-3">
+                                    Events go to TikTok only when <span class="font-mono">tiktok</span> is in Server Destinations below (e.g. <span class="font-mono">meta,tiktok</span>).
+                                    Orders taken over chat in admin are sent to Meta only.
+                                    For the TikTok Pixel in GTM, set its Event ID to the dataLayer <span class="font-mono">marketing.event_id</span> so browser and server events deduplicate.
+                                </p>
+                                <div class="mt-3 rounded-xl bg-amber-50 border border-amber-100 px-4 py-3 flex items-start gap-3">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-amber-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/>
+                                    </svg>
+                                    <p class="text-xs text-amber-700">Test Event Code is for testing only — remove it before going live so real events aren't marked as test traffic.</p>
                                 </div>
                             </div>
 
@@ -843,7 +881,7 @@
                                     </div>
                                     <div class="sm:col-span-2">
                                         <label class="block text-sm font-medium text-gray-700 mb-1.5">Server Destinations</label>
-                                        <input wire:model="server_destinations" type="text" placeholder="meta"
+                                        <input wire:model="server_destinations" type="text" placeholder="meta,tiktok"
                                             class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm font-mono focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
                                         @error('server_destinations') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                                         <p class="text-xs text-gray-400 mt-1.5">

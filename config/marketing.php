@@ -21,10 +21,10 @@ return [
     ],
 
     // Server-side destinations to queue a delivery attempt for on every
-    // tracked event. Only 'meta' has an adapter registered so far (see
+    // tracked event — 'meta' and/or 'tiktok', e.g. "meta,tiktok" (see
     // App\Marketing\Destinations\DestinationRegistry) — listing an
     // unregistered key here would fail loudly when the job runs, so keep
     // this in sync with the registry.
-    'destinations' => array_filter(explode(',', (string) env('MARKETING_SERVER_DESTINATIONS', 'meta'))),
+    'destinations' => array_values(array_filter(array_map('trim', explode(',', (string) env('MARKETING_SERVER_DESTINATIONS', 'meta'))))),
 
 ];

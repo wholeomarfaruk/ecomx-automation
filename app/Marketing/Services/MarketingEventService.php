@@ -8,7 +8,9 @@ use App\Marketing\Catalog\CatalogItemId;
 use App\Marketing\Context\MarketingContext;
 use App\Marketing\Context\MarketingContextBuilder;
 use App\Marketing\Contracts\EventContract;
+use App\Marketing\Contracts\FiltersMarketingEvents;
 use App\Marketing\Data\MarketingEventData;
+use App\Marketing\Destinations\DestinationRegistry;
 use App\Marketing\Enums\MarketingDeliveryStatus;
 use App\Marketing\Events\CustomChatPurchaseEvent;
 use App\Marketing\Events\Purchase;
@@ -87,6 +89,11 @@ final class MarketingEventService
      * looks the event up by event_id, so a worker must never be able to pick
      * this job up before the marketing_events row it depends on is actually
      * committed.
+     *
+     * One job per destination, so each is retried on its own: a failing or
+     * rate-limited TikTok never holds back, re-runs or exhausts the retries
+     * of the Meta delivery (and vice versa). A destination that declines
+     * the event (FiltersMarketingEvents) gets no job at all.
      */
     public function dispatchDestinations(
         EventContract $event,
@@ -98,12 +105,60 @@ final class MarketingEventService
             return;
         }
 
-        DispatchMarketingEventJob::dispatch(
-            event: $this->serializeEvent($event),
-            context: $this->serializeContext($context),
-            destinations: $destinations,
-            channel: 'server',
-        )->afterCommit();
+        $serializedEvent = null;
+        $serializedContext = null;
+        $metaFailure = null;
+
+        foreach (array_values(array_unique(array_filter(array_map('trim', $destinations)))) as $destination) {
+            if (! $this->destinationAccepts($destination, $event)) {
+                continue;
+            }
+
+            $serializedEvent ??= $this->serializeEvent($event);
+            $serializedContext ??= $this->serializeContext($context);
+
+            // On a sync queue the job runs right here and a failed delivery
+            // throws. Meta keeps its existing behaviour (the exception still
+            // reaches the caller — sendPurchaseFromAdmin reports 'failed' on
+            // it), but only after every other destination has had its turn;
+            // any other destination's failure is reported and never allowed
+            // to break the shopper's request.
+            try {
+                DispatchMarketingEventJob::dispatch(
+                    event: $serializedEvent,
+                    context: $serializedContext,
+                    destinations: [$destination],
+                    channel: 'server',
+                )->afterCommit();
+            } catch (\Throwable $e) {
+                if ($destination === 'meta') {
+                    $metaFailure = $e;
+                } else {
+                    report($e);
+                }
+            }
+        }
+
+        if ($metaFailure) {
+            throw $metaFailure;
+        }
+    }
+
+    /**
+     * An unknown key is still queued, so the job fails loudly on it as
+     * before (DestinationRegistry::get) instead of being dropped silently.
+     */
+    private function destinationAccepts(string $destination, EventContract $event): bool
+    {
+        $registry = app(DestinationRegistry::class);
+
+        if (! $registry->has($destination)) {
+            return true;
+        }
+
+        $adapter = $registry->get($destination);
+
+        return ! $adapter instanceof FiltersMarketingEvents || $adapter->accepts($event);
     }
 
     /**

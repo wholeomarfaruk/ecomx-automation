@@ -105,6 +105,9 @@ class SiteSettings extends Component
     public bool   $gtm_enabled               = false;
     public string $gtm_container_id          = '';
     public string $tiktok_pixel_id           = '';
+    public string $tiktok_access_token       = '';
+    public string $tiktok_test_event_code    = '';
+    public bool   $tiktok_send_page_views    = true;
     public string $ga4_measurement_id        = '';
     public string $server_destinations       = 'meta';
     public string $session_timeout_minutes   = '30';
@@ -464,6 +467,8 @@ class SiteSettings extends Component
                 'meta_test_event_code'      => 'nullable|string|max:100',
                 'gtm_container_id'          => 'nullable|string|max:50|required_if:gtm_enabled,true',
                 'tiktok_pixel_id'           => 'nullable|string|max:100',
+                'tiktok_access_token'       => 'nullable|string|max:1000',
+                'tiktok_test_event_code'    => 'nullable|string|max:100',
                 'ga4_measurement_id'        => 'nullable|string|max:50',
                 'server_destinations'       => 'nullable|string',
                 'session_timeout_minutes'   => 'required|numeric|min:1',
@@ -479,23 +484,31 @@ class SiteSettings extends Component
                 return;
             }
 
+            // Saved normalized ("meta, tiktok" → "meta,tiktok").
+            $this->server_destinations = implode(',', array_unique($destinationKeys));
+
             $marketingFields = [
                 'meta_pixel_id', 'meta_access_token', 'meta_api_version', 'meta_test_event_code',
-                'gtm_container_id', 'tiktok_pixel_id', 'ga4_measurement_id', 'server_destinations',
+                'gtm_container_id', 'tiktok_pixel_id', 'tiktok_access_token', 'tiktok_test_event_code',
+                'ga4_measurement_id', 'server_destinations',
                 'session_timeout_minutes', 'attribution_lifetime_days',
             ];
 
-            $old = ['gtm_enabled' => (bool) Setting::get('gtm_enabled', '0', 'marketing')];
+            $old = [
+                'gtm_enabled' => (bool) Setting::get('gtm_enabled', '0', 'marketing'),
+                'tiktok_send_page_views' => (bool) Setting::get('tiktok_send_page_views', '1', 'marketing'),
+            ];
             foreach ($marketingFields as $field) {
                 $old[$field] = Setting::get($field, null, 'marketing');
             }
 
             Setting::set('gtm_enabled', $this->gtm_enabled ? '1' : '0', 'marketing');
+            Setting::set('tiktok_send_page_views', $this->tiktok_send_page_views ? '1' : '0', 'marketing');
             foreach ($marketingFields as $field) {
                 Setting::set($field, $this->$field, 'marketing');
             }
 
-            $new = ['gtm_enabled' => $this->gtm_enabled];
+            $new = ['gtm_enabled' => $this->gtm_enabled, 'tiktok_send_page_views' => $this->tiktok_send_page_views];
             foreach ($marketingFields as $field) {
                 $new[$field] = $this->$field;
             }
@@ -731,6 +744,9 @@ class SiteSettings extends Component
         $this->gtm_enabled               = (bool) Setting::get('gtm_enabled',        '0',     'marketing');
         $this->gtm_container_id          = Setting::get('gtm_container_id',          '',      'marketing');
         $this->tiktok_pixel_id           = Setting::get('tiktok_pixel_id',           '',      'marketing');
+        $this->tiktok_access_token       = Setting::get('tiktok_access_token',       '',      'marketing');
+        $this->tiktok_test_event_code    = Setting::get('tiktok_test_event_code',    '',      'marketing');
+        $this->tiktok_send_page_views    = (bool) Setting::get('tiktok_send_page_views', '1', 'marketing');
         $this->ga4_measurement_id        = Setting::get('ga4_measurement_id',        '',      'marketing');
         $this->server_destinations       = Setting::get('server_destinations',       'meta',  'marketing');
         $this->session_timeout_minutes   = Setting::get('session_timeout_minutes',   '30',    'marketing');

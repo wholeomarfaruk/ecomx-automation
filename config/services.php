@@ -48,6 +48,14 @@ return [
         'test_event_code' => env('META_TEST_EVENT_CODE'),
     ],
 
+    // TikTok Events API (web). Site Settings → Marketing overrides these.
+    'tiktok' => [
+        'pixel_id' => env('TIKTOK_PIXEL_ID'),
+        'access_token' => env('TIKTOK_ACCESS_TOKEN'),
+        // Testing only — shows events under Events Manager → Test Events.
+        'test_event_code' => env('TIKTOK_TEST_EVENT_CODE'),
+    ],
+
     // AI Order fallback (App\OrderIntake). Settings → AI Order overrides
     // these; the key here is used only when no key is saved there.
     'openrouter' => [

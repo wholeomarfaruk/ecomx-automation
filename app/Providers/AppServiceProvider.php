@@ -288,7 +288,9 @@ class AppServiceProvider extends ServiceProvider
 
         $destinations = Setting::get('server_destinations', null, 'marketing');
         if (filled($destinations)) {
-            config(['marketing.destinations' => array_filter(explode(',', (string) $destinations))]);
+            // Trimmed: "meta, tiktok" must mean 'tiktok', not ' tiktok' (an
+            // unknown destination that would fail every delivery).
+            config(['marketing.destinations' => array_values(array_filter(array_map('trim', explode(',', (string) $destinations))))]);
         }
 
         $sessionTimeout = Setting::get('session_timeout_minutes', null, 'marketing');

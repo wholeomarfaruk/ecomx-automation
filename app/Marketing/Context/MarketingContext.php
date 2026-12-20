@@ -49,6 +49,8 @@ final readonly class MarketingContext
             trackingCookies: [
                 '_fbp' => $request->cookie('_fbp'),
                 '_fbc' => $request->cookie('_fbc'),
+                // TikTok Pixel's browser id — only there when the Pixel runs.
+                '_ttp' => $request->cookie('_ttp'),
                 'mk_first_touch' => $request->cookie('mk_first_touch'),
                 'mk_last_touch' => $request->cookie('mk_last_touch'),
             ],
