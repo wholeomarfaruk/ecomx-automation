@@ -9,6 +9,7 @@ use App\Enums\Sales\OrderStatus;
 use App\Exceptions\Inventory\InsufficientStockException;
 use App\Exceptions\Sales\CouponNotApplicableException;
 use App\Livewire\Concerns\QuickAddsCustomer;
+use App\Models\Coupon;
 use App\Models\CouponUsage;
 use App\Models\Customer;
 use App\Models\DeliveryAddress;
@@ -550,8 +551,10 @@ class OrderEditor extends Component
         // (One toast at a time, so a dropped coupon goes in the saved message.)
         $message = $isCorrection ? "charges corrected after {$order->status->label()} — " . trim($this->adjustReason) : 'charges updated';
 
-        if ($order->coupon_code) {
-            $warning = $this->syncCoupon($order->fresh(), $order->coupon_code);
+        // Not re-validated: this order already counts towards the coupon's
+        // usage limits, and it stays valid after the coupon itself ends.
+        if ($order->coupon) {
+            $warning = $this->saveCoupon($order->fresh(), $order->coupon);
 
             if ($warning !== null) {
                 $message .= " — coupon removed: {$warning}";
@@ -631,16 +634,27 @@ class OrderEditor extends Component
             return $e->getMessage();
         }
 
-        $offersShipping = (float) $order->offers()->sum('shipping_discount');
-        $couponDiscount = $service->calculateShippingDiscount($coupon, max(0.0, (float) $order->shipping_amount - $offersShipping));
+        return $this->saveCoupon($order, $coupon);
+    }
 
-        if ($couponDiscount <= 0) {
+    /** Sizes the coupon to the order's current shipping charge; a storefront coupon's item discount is kept as is. */
+    protected function saveCoupon(Order $order, Coupon $coupon): ?string
+    {
+        $itemDiscount = $this->couponItemDiscount($order, $coupon);
+        $offersShipping = (float) $order->offers()->sum('shipping_discount');
+        $couponDiscount = app(CouponShippingService::class)->calculateShippingDiscount($coupon, max(0.0, (float) $order->shipping_amount - $offersShipping));
+
+        if ($itemDiscount > 0 && $coupon->max_discount_amount !== null) {
+            $couponDiscount = min($couponDiscount, max(0.0, (float) $coupon->max_discount_amount - $itemDiscount));
+        }
+
+        if ($couponDiscount + $itemDiscount <= 0) {
             $this->clearCoupon($order);
 
             return "This coupon gives no discount on this order's shipping charge.";
         }
 
-        DB::transaction(function () use ($order, $coupon, $offersShipping, $couponDiscount) {
+        DB::transaction(function () use ($order, $coupon, $offersShipping, $couponDiscount, $itemDiscount) {
             CouponUsage::where('order_id', $order->id)->where('coupon_id', '!=', $coupon->id)->delete();
 
             $order->update([
@@ -651,13 +665,41 @@ class OrderEditor extends Component
 
             $coupon->usages()->updateOrCreate(
                 ['order_id' => $order->id],
-                ['customer_id' => $order->customer_id, 'discount_amount' => $couponDiscount, 'used_at' => now()]
+                ['customer_id' => $order->customer_id, 'discount_amount' => $itemDiscount + $couponDiscount, 'used_at' => now()]
             );
 
             $order->recalculateTotals();
         });
 
         return null;
+    }
+
+    /** What a storefront coupon took off the item lines (its order_offers row — see AppliesCoupon::recordCoupon()). */
+    protected function couponItemDiscount(Order $order, ?Coupon $coupon): float
+    {
+        return $coupon
+            ? (float) $order->offers()->whereNull('offer_id')->where('promotion_id', $coupon->promotion_id)->sum('discount_amount')
+            : 0.0;
+    }
+
+    /**
+     * Puts every line back to full price. Line discounts aren't tracked per
+     * offer, so all offers' (and the coupon's) item part goes; free-delivery
+     * parts stay.
+     */
+    protected function resetLineDiscounts(Order $order): void
+    {
+        foreach ($order->items as $item) {
+            if ((float) $item->discount_amount > 0 && ! $item->is_gift) {
+                $item->update([
+                    'discount_amount' => 0,
+                    'total_amount'    => round((float) $item->unit_price * (float) $item->quantity, 2),
+                ]);
+            }
+        }
+
+        $order->offers()->where('shipping_discount', '<=', 0)->delete();
+        $order->offers()->update(['discount_amount' => 0]);
     }
 
     /**
@@ -680,23 +722,20 @@ class OrderEditor extends Component
             return;
         }
 
+        // A storefront coupon's item discount is listed with the offers.
+        if ($order->coupon && $offer->offer_id === null && $offer->promotion_id === $order->coupon->promotion_id) {
+            $this->removeCoupon();
+
+            return;
+        }
+
         DB::transaction(function () use ($order, $offer) {
             $order->update([
                 'shipping_discount' => max(0.0, (float) $order->shipping_discount - (float) $offer->shipping_discount),
             ]);
 
             if ((float) $offer->discount_amount > 0) {
-                foreach ($order->items as $item) {
-                    if ((float) $item->discount_amount > 0 && ! $item->is_gift) {
-                        $item->update([
-                            'discount_amount' => 0,
-                            'total_amount'    => round((float) $item->unit_price * (float) $item->quantity, 2),
-                        ]);
-                    }
-                }
-
-                $order->offers()->whereKeyNot($offer->id)->where('shipping_discount', '<=', 0)->delete();
-                $order->offers()->whereKeyNot($offer->id)->update(['discount_amount' => 0]);
+                $this->resetLineDiscounts($order);
             }
 
             $offer->delete();
@@ -710,11 +749,15 @@ class OrderEditor extends Component
         ]);
     }
 
-    /** Drops the coupon and its usage; keeps any free-delivery offer discount. */
+    /** Drops the coupon and its usage (and its item discount); keeps any free-delivery offer discount. */
     protected function clearCoupon(Order $order): void
     {
         DB::transaction(function () use ($order) {
             CouponUsage::where('order_id', $order->id)->delete();
+
+            if ($this->couponItemDiscount($order, $order->coupon) > 0) {
+                $this->resetLineDiscounts($order);
+            }
 
             $order->update([
                 'coupon_id'         => null,

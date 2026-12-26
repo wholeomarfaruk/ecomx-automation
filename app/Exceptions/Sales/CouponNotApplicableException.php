@@ -36,6 +36,16 @@ class CouponNotApplicableException extends RuntimeException
         return new self('This coupon is not available for this customer.');
     }
 
+    public static function customerUnknown(): self
+    {
+        return new self('This coupon is for selected customers only — log in or enter your phone number first.');
+    }
+
+    public static function notCombinable(): self
+    {
+        return new self('This coupon can\'t be combined with the offer already applied to your cart.');
+    }
+
     public static function minOrderAmountNotMet(float $minOrderAmount): self
     {
         return new self("This coupon requires a minimum order amount of {$minOrderAmount}.");

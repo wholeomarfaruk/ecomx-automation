@@ -6,7 +6,9 @@ use App\Enums\Sales\ConditionOperator;
 use App\Enums\Sales\ConditionType;
 use App\Enums\Sales\DiscountRuleType;
 use App\Enums\Sales\PromotionType;
+use App\Exceptions\Sales\CouponNotApplicableException;
 use App\Models\Cart;
+use App\Models\Coupon;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Promotion;
@@ -86,11 +88,83 @@ class OfferService
      */
     public function evaluate(Cart $cart, array $context = []): array
     {
-        $result = ['discount' => 0.0, 'shipping_discount' => 0.0, 'lines' => [], 'applied' => []];
+        $lines = $this->cartLines($cart);
 
+        if ($lines->isEmpty()) {
+            return ['discount' => 0.0, 'shipping_discount' => 0.0, 'lines' => [], 'applied' => []];
+        }
+
+        return $this->applyOffers($lines, $context);
+    }
+
+    /**
+     * What a coupon takes off the cart after $offers (evaluate()'s result):
+     * the same conditions and discount rules as an offer, applied to what the
+     * offers left of each line and of the delivery charge. The coupon's own
+     * max_discount_amount caps the whole. Its code, dates and usage limits
+     * are CouponShippingService::validate()'s job.
+     *
+     * @return array{discount: float, shipping_discount: float, lines: array<int, float>} lines = coupon discount per cart_item id
+     *
+     * @throws CouponNotApplicableException
+     */
+    public function applyCoupon(Coupon $coupon, Cart $cart, array $offers, array $context = []): array
+    {
+        $promotion = $coupon->promotion;
+
+        if ($offers['applied'] !== []) {
+            $offersStackable = $this->activeOffers()
+                ->whereIn('id', array_column($offers['applied'], 'promotion_id'))
+                ->every(fn (Promotion $offer) => $offer->stackable);
+
+            if (! $promotion->stackable || ! $offersStackable) {
+                throw CouponNotApplicableException::notCombinable();
+            }
+        }
+
+        $lines = $this->cartLines($cart);
+        $eligible = $lines->filter(fn ($line) => $this->lineEligible($promotion, $line))->values();
+
+        if ($eligible->isEmpty() || ! $this->cartConditionsMet($promotion, $eligible, (float) $lines->sum('total'), $context)) {
+            throw CouponNotApplicableException::conditionsNotMet();
+        }
+
+        $remaining = $lines->mapWithKeys(fn ($line) => [
+            $line['id'] => max(0.0, $line['total'] - ($offers['lines'][$line['id']] ?? 0.0)),
+        ])->all();
+        $shippingLeft = max(0.0, (float) ($context['shipping_amount'] ?? 0) - $offers['shipping_discount']);
+
+        [$lineDiscounts, $shippingDiscount] = $this->promotionDiscounts($promotion, $eligible, $remaining, $shippingLeft);
+
+        $uncapped = array_sum($lineDiscounts);
+        $cap = $coupon->max_discount_amount !== null ? (float) $coupon->max_discount_amount : INF;
+        $discount = round(min($uncapped, $cap), 2);
+        $shippingDiscount = round(min($shippingDiscount, $cap - $discount), 2);
+
+        if ($discount <= 0 && $shippingDiscount <= 0) {
+            throw CouponNotApplicableException::conditionsNotMet();
+        }
+
+        // Split over the lines to the paisa: the last one takes the rounding difference.
+        $lineDiscounts = array_filter($lineDiscounts, fn ($d) => $d > 0);
+        $left = $discount;
+
+        foreach ($lineDiscounts as $lineId => $amount) {
+            $lineDiscounts[$lineId] = $lineId === array_key_last($lineDiscounts)
+                ? round($left, 2)
+                : min($left, round($amount / $uncapped * $discount, 2));
+            $left -= $lineDiscounts[$lineId];
+        }
+
+        return ['discount' => $discount, 'shipping_discount' => $shippingDiscount, 'lines' => $lineDiscounts];
+    }
+
+    /** The cart's discountable lines, in the shape the rest of this service works on. */
+    protected function cartLines(Cart $cart): Collection
+    {
         $cart->loadMissing('items.product.categories', 'items.product.brand');
 
-        $lines = $cart->items
+        return $cart->items
             ->filter(fn ($item) => ! $item->is_gift && $item->product && (float) $item->quantity > 0)
             ->map(fn ($item) => [
                 'id'         => $item->id,
@@ -101,12 +175,6 @@ class OfferService
                 'product'    => $item->product,
             ])
             ->values();
-
-        if ($lines->isEmpty()) {
-            return $result;
-        }
-
-        return $this->applyOffers($lines, $context);
     }
 
     /**
@@ -197,30 +265,7 @@ class OfferService
                 continue;
             }
 
-            $lineDiscounts = [];
-            $shippingDiscount = 0.0;
-
-            foreach ($promotion->discountRules as $rule) {
-                if ($ruleTypes !== null && ! in_array($rule->type, $ruleTypes, true)) {
-                    continue;
-                }
-
-                if ($rule->type === DiscountRuleType::FREE_SHIPPING) {
-                    $amount = $this->cap($shippingLeft - $shippingDiscount, $rule);
-                    $shippingDiscount += max(0.0, $amount);
-
-                    continue;
-                }
-
-                $available = [];
-                foreach ($eligible as $line) {
-                    $available[$line['id']] = max(0.0, $remaining[$line['id']] - ($lineDiscounts[$line['id']] ?? 0.0));
-                }
-
-                foreach ($this->applyRule($rule, $eligible, $available) as $lineId => $amount) {
-                    $lineDiscounts[$lineId] = ($lineDiscounts[$lineId] ?? 0.0) + $amount;
-                }
-            }
+            [$lineDiscounts, $shippingDiscount] = $this->promotionDiscounts($promotion, $eligible, $remaining, $shippingLeft, $ruleTypes);
 
             $lineDiscounts = array_map(fn ($d) => round($d, 2), array_filter($lineDiscounts, fn ($d) => $d > 0));
             $discount = round(array_sum($lineDiscounts), 2);
@@ -250,6 +295,43 @@ class OfferService
         }
 
         return $result;
+    }
+
+    /**
+     * Every discount rule of one promotion applied to its eligible lines (unrounded).
+     *
+     * @param array<int, float> $remaining line id => amount still discountable
+     * @param list<DiscountRuleType>|null $ruleTypes
+     * @return array{0: array<int, float>, 1: float} discount per line id, shipping discount
+     */
+    protected function promotionDiscounts(Promotion $promotion, Collection $eligible, array $remaining, float $shippingLeft, ?array $ruleTypes = null): array
+    {
+        $lineDiscounts = [];
+        $shippingDiscount = 0.0;
+
+        foreach ($promotion->discountRules as $rule) {
+            if ($ruleTypes !== null && ! in_array($rule->type, $ruleTypes, true)) {
+                continue;
+            }
+
+            if ($rule->type === DiscountRuleType::FREE_SHIPPING) {
+                $amount = $this->cap($shippingLeft - $shippingDiscount, $rule);
+                $shippingDiscount += max(0.0, $amount);
+
+                continue;
+            }
+
+            $available = [];
+            foreach ($eligible as $line) {
+                $available[$line['id']] = max(0.0, $remaining[$line['id']] - ($lineDiscounts[$line['id']] ?? 0.0));
+            }
+
+            foreach ($this->applyRule($rule, $eligible, $available) as $lineId => $amount) {
+                $lineDiscounts[$lineId] = ($lineDiscounts[$lineId] ?? 0.0) + $amount;
+            }
+        }
+
+        return [$lineDiscounts, $shippingDiscount];
     }
 
     /**

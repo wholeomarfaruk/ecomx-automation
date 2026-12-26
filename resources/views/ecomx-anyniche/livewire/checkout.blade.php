@@ -77,6 +77,9 @@
                         @endforeach
                         <dl class="checkout__details-totals">
                             <div><dt>Subtotal</dt><dd>৳{{ number_format($order->subtotal, 2) }}</dd></div>
+                            @if ($order->coupon_code && (float) $order->discount_amount <= 0)
+                                <div><dt>Coupon</dt><dd>{{ $order->coupon_code }} applied</dd></div>
+                            @endif
                             @if((float) $order->discount_amount > 0)
                                 <div><dt>Discount{{ $order->coupon_code ? ' ('.$order->coupon_code.')' : '' }}</dt><dd>−৳{{ number_format($order->discount_amount, 2) }}</dd></div>
                             @endif
@@ -256,6 +259,10 @@
                     </div>
                 </div>
 
+                @error('placeOrder')
+                    <span class="field__error" style="margin-top:16px">{{ $message }}</span>
+                @enderror
+
                 <button type="submit" class="jtc-btn jtc-btn--primary jtc-btn--block" style="margin-top:20px;padding:15px;font-size:1rem" x-bind:disabled="placing">Place Order</button>
             </form>
         </div>
@@ -307,6 +314,30 @@
                     @endforeach
                 </div>
 
+                @if ($cart->items->isNotEmpty())
+                    <div class="field" style="margin:0 0 16px" wire:key="checkout-coupon">
+                        <label for="checkout-coupon-code">Coupon code</label>
+                        @if ($coupon)
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px">
+                                <span>🏷️ <strong>{{ $coupon['coupon']->code }}</strong> applied</span>
+                                <button type="button" wire:click="removeCoupon" wire:loading.attr="disabled"
+                                    style="background:none;border:none;padding:4px;font-size:12.5px;text-decoration:underline;color:var(--ac2);cursor:pointer">Remove</button>
+                            </div>
+                        @else
+                            <form wire:submit.prevent="applyCoupon" style="display:flex;gap:8px">
+                                <input type="text" id="checkout-coupon-code" wire:model="couponCode" maxlength="100"
+                                    placeholder="Enter coupon code" autocomplete="off"
+                                    style="flex:1;min-width:0;text-transform:uppercase">
+                                <button type="submit" class="jtc-btn jtc-btn--outline" style="flex:none;padding:0 18px"
+                                    wire:loading.attr="disabled" wire:target="applyCoupon">Apply</button>
+                            </form>
+                        @endif
+                        @error('couponCode')
+                            <span class="field__error">{{ $message }}</span>
+                        @enderror
+                    </div>
+                @endif
+
                 <div class="checkout__totals" x-data="{ savingsOpen: false }">
                     <div class="checkout__totals-row">
                         <span>Subtotal</span>
@@ -325,6 +356,12 @@
                             <strong>−৳{{ number_format($applied['discount'] + $applied['shipping_discount']) }}</strong>
                         </div>
                     @endforeach
+                    @if ($coupon)
+                        <div class="checkout__totals-row checkout__totals-row--save" wire:key="checkout-coupon-row">
+                            <span>🏷️ Coupon {{ $coupon['coupon']->code }}</span>
+                            <strong>−৳{{ number_format($coupon['discount'] + $coupon['shipping_discount']) }}</strong>
+                        </div>
+                    @endif
                     @if ($summarySavings > 0)
                         <button type="button" class="checkout__totals-row checkout__totals-row--save checkout__totals-row--save-toggle" @click="savingsOpen=!savingsOpen" @click.outside="savingsOpen=false">
                             <span>💰 You're saving</span>
@@ -338,7 +375,7 @@
                     @endif
                     <div class="checkout__totals-row checkout__totals-row--grand">
                         <span>Total</span>
-                        <strong>৳{{ number_format(max(0, (float) $cart->subtotal - $offers['discount']) + max(0, $deliveryCharge - $offers['shipping_discount'])) }}</strong>
+                        <strong>৳{{ number_format(max(0, (float) $cart->subtotal - $offers['discount'] - ($coupon['discount'] ?? 0)) + max(0, $deliveryCharge - $offers['shipping_discount'] - ($coupon['shipping_discount'] ?? 0))) }}</strong>
                     </div>
                 </div>
         </div>

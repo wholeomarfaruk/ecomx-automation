@@ -7,6 +7,7 @@ use App\Enums\Sales\OrderSource;
 use App\Enums\Sales\PaymentStatus;
 use App\Enums\User\Status;
 use App\Exceptions\Inventory\InsufficientStockException;
+use App\Exceptions\Sales\CouponNotApplicableException;
 use App\Marketing\Catalog\CatalogItemId;
 use App\Marketing\Events\InitiateCheckout;
 use App\Marketing\Events\Purchase as PurchaseEvent;
@@ -22,6 +23,7 @@ use App\Models\Marketing\MarketingEvent as MarketingEventModel;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\BlockGuard;
+use App\Livewire\Concerns\AppliesCoupon;
 use App\Livewire\Concerns\ChoosesShipping;
 use App\Services\OfferService;
 use App\Support\PhoneNumber;
@@ -33,6 +35,7 @@ use Livewire\Attributes\Layout;
 #[Layout('ecomx-fashion.layouts.ecomx_fashion')]
 class Checkout extends Component
 {
+    use AppliesCoupon;
     use ChoosesShipping;
     use CreatesMasterProfile;
 
@@ -303,12 +306,15 @@ class Checkout extends Component
 
         try {
             $order = DB::transaction(function () use ($cart, $deliveryCharge, $selectedAddress, $shippingMethod, $shippingQuote) {
+                $this->lockAndCheckCoupon($cart, $deliveryCharge);
+
                 $customer = $this->findOrCreateCustomer();
                 $address = $this->createDeliveryProfile($customer, $selectedAddress);
 
                 // Re-evaluated here (not trusted from the summary) against the
                 // resolved customer, so the saved discount is authoritative.
                 $offers = app(OfferService::class)->evaluate($cart, $this->offerContext($customer, $deliveryCharge));
+                $coupon = $this->resolveCoupon($cart, $offers, $customer, $deliveryCharge);
 
                 $order = Order::create([
                     'customer_id' => $customer->id,
@@ -317,22 +323,24 @@ class Checkout extends Component
                     'payment_status' => 'pending',
                     'fulfillment_status' => 'unfulfilled',
                     'shipping_amount' => $deliveryCharge,
-                    'shipping_discount' => $offers['shipping_discount'],
+                    'shipping_discount' => $offers['shipping_discount'] + ($coupon['shipping_discount'] ?? 0),
                     'shipping_zone_id' => $shippingMethod?->shipping_zone_id,
                     'shipping_method_id' => $shippingMethod?->id,
                     'shipping_meta' => $shippingMethod ? $shippingQuote->toMeta($shippingMethod) : null,
                     'billing_address_id' => $address->id,
                     'shipping_address_id' => $address->id,
+                    'coupon_id' => $coupon['coupon']->id ?? null,
+                    'coupon_code' => $coupon['coupon']->code ?? null,
                     'customer_note' => null,
                     'placed_at' => now(),
                 ]);
 
                 foreach ($cart->items as $item) {
-                    // Offer discounts are booked per line (total_amount is net
+                    // Offer and coupon discounts are booked per line (total_amount is net
                     // of it, discount_amount records it) rather than as an
                     // order-level discount_amount: sale posting, partial
                     // completion and returns all value lines from total_amount.
-                    $lineDiscount = $item->is_gift ? 0.0 : (float) ($offers['lines'][$item->id] ?? 0);
+                    $lineDiscount = $item->is_gift ? 0.0 : (float) ($offers['lines'][$item->id] ?? 0) + (float) ($coupon['lines'][$item->id] ?? 0);
 
                     $order->items()->create([
                         'product_id' => $item->product_id,
@@ -360,6 +368,10 @@ class Checkout extends Component
                     ]);
                 }
 
+                if ($coupon) {
+                    $this->recordCoupon($order, $coupon);
+                }
+
                 $order->recalculateTotals();
 
                 if ($this->payment_method === 'bkash') {
@@ -377,6 +389,12 @@ class Checkout extends Component
             });
         } catch (InsufficientStockException $e) {
             $this->addError('name', $e->getMessage());
+
+            return false;
+        } catch (CouponNotApplicableException $e) {
+            // Never place it at a total the customer hasn't seen.
+            $this->appliedCoupon = null;
+            $this->addError('placeOrder', $e->getMessage() . ' The coupon was removed — please check the new total and place the order again.');
 
             return false;
         }
@@ -742,6 +760,10 @@ class Checkout extends Component
         $cart = $this->cart;
         $shippingQuote = $this->shippingQuote($cart);
         $deliveryCharge = $shippingQuote?->amount ?? 0.0;
+        $offers = app(OfferService::class)->evaluate(
+            $cart,
+            $this->offerContext(auth()->check() ? auth()->user()->customer : null, $deliveryCharge)
+        );
 
         return view('ecomx-fashion.livewire.checkout', [
             'cart' => $cart,
@@ -749,10 +771,8 @@ class Checkout extends Component
             'shippingQuote' => $shippingQuote,
             'zoneCharges' => $this->zoneCharges($cart),
             'methodOptions' => $this->methodOptions($cart),
-            'offers' => app(OfferService::class)->evaluate(
-                $cart,
-                $this->offerContext(auth()->check() ? auth()->user()->customer : null, $deliveryCharge)
-            ),
+            'offers' => $offers,
+            'coupon' => $this->couponForSummary($cart, $offers, $deliveryCharge),
         ]);
     }
 }
