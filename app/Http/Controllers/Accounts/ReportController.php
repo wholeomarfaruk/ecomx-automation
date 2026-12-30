@@ -24,7 +24,7 @@ class ReportController extends Controller
 {
     protected function filters(Request $request): array
     {
-        return $request->only(['period', 'from', 'to', 'as_of', 'account_id', 'profile_id']);
+        return $request->only(['period', 'from', 'to', 'as_of', 'account_id', 'profile_id', 'source']);
     }
 
     protected function check(string $key): void

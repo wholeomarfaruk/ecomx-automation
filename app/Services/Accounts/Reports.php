@@ -3,6 +3,8 @@
 namespace App\Services\Accounts;
 
 use App\Enums\Accounts\JournalEntryStatus;
+use App\Enums\Sales\OrderSource;
+use App\Enums\Sales\OrderStatus;
 use App\Models\Account;
 use App\Models\EmployeeAdvance;
 use App\Models\Installment;
@@ -41,7 +43,7 @@ class Reports
         ],
         'লাভ ও বিক্রি' => [
             'pl' => ['Profit & Loss', 'লাভ-ক্ষতি', 'বিক্রি আর খরচ মিলিয়ে কত লাভ হলো'],
-            'sales' => ['Sales summary', 'বিক্রির হিসাব', 'কত বিক্রি, কত ফেরত'],
+            'sales' => ['Sales report', 'বিক্রির হিসাব', 'POS, Website, Messenger: কোথা থেকে কত বিক্রি, কত লাভ'],
             'exp' => ['Expense by category', 'খরচের হিসাব', 'কোন খাতে কত খরচ হলো'],
             'stock' => ['Stock valuation', 'স্টকের দাম', 'গুদামে কত টাকার মাল আছে'],
         ],
@@ -197,7 +199,7 @@ class Reports
             'cash', 'bank' => $this->book($key, $from, $to, isset($f['account_id']) ? (int) $f['account_id'] : null),
             'day' => $this->dayBook($from, $to),
             'party' => $this->party($from, $to, isset($f['profile_id']) ? (int) $f['profile_id'] : null),
-            'sales' => $this->sales($from, $to),
+            'sales' => $this->sales($from, $to, $f['source'] ?? null),
             'stock' => $this->stock(),
             'aging' => $this->aging('receivables'),
             'payaging' => $this->aging('payables'),
@@ -577,53 +579,159 @@ class Reports
 
     /* ---------------------------------------------------------------- Business */
 
-    protected function sales(CarbonImmutable $from, CarbonImmutable $to): array
+    /** Where a sale came from → its name. "other" = sales vouchers written by hand, without an order. */
+    public static function saleTypes(): array
     {
-        $codes = fn ($list) => $this->accounts()->filter(fn ($a) => in_array($this->root($a), $list, true))->keys()->all();
-        $salesIds = $codes(['4000', '4050']);
-        $retIds = $codes(['4900', '4910']);
+        return collect(OrderSource::cases())->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all() + ['other' => 'অর্ডার ছাড়া (হাতে লেখা)'];
+    }
 
-        $byDay = DB::table('journal_entry_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
-            ->where('e.status', JournalEntryStatus::POSTED->value)->whereBetween('e.entry_date', [$from->toDateString(), $to->toDateString()])
-            ->whereIn('l.account_id', [...$salesIds, ...$retIds] ?: [0])
-            ->groupBy('e.entry_date')->orderBy('e.entry_date')
-            ->selectRaw('e.entry_date as d, SUM(CASE WHEN l.account_id IN (' . implode(',', $salesIds ?: [0]) . ') THEN l.credit - l.debit ELSE 0 END) as sales,
-                SUM(CASE WHEN l.account_id IN (' . implode(',', $retIds ?: [0]) . ') THEN l.debit - l.credit ELSE 0 END) as ret,
-                COUNT(DISTINCT CASE WHEN e.source_type = ? AND e.purpose LIKE ? THEN e.source_id END) as orders', [Order::class, 'sale%'])
-            ->get();
+    /**
+     * Sales by type (POS, website …), by day and by product. Net sales, cost and
+     * gross profit use the P&L's own account split, so both reports agree. Orders
+     * that are sold but not in the books yet (every POS sale until it is
+     * delivered and posted) are listed apart and never added to the totals.
+     */
+    protected function sales(CarbonImmutable $from, CarbonImmutable $to, ?string $type = null): array
+    {
+        $types = self::saleTypes();
+        $type = isset($types[$type]) ? $type : null;
+        $known = array_values(array_diff(array_keys($types), ['other']));
+        $dates = [$from->toDateString(), $to->toDateString()];
 
-        $orderIds = JournalEntry::where('source_type', Order::class)->where('status', JournalEntryStatus::POSTED->value)->where('purpose', 'like', 'sale%')
-            ->whereBetween('entry_date', [$from->toDateString(), $to->toDateString()])->pluck('source_id');
-
-        $rows = [self::row('head', ['দিন অনুযায়ী · By day', null, null, null, null])];
-        foreach ($byDay as $d) {
-            $rows[] = self::row('line', [CarbonImmutable::parse($d->d)->format('D, d M'), (int) $d->orders, (float) $d->sales, -(float) $d->ret, (float) $d->sales - (float) $d->ret]);
+        $ids = ['sales' => [], 'less' => [], 'cost' => []];
+        foreach ($this->accounts() as $a) {
+            $root = $this->root($a);
+            $bucket = match ($a->type->value) {
+                'income' => match (true) {
+                    in_array($a->code, ['4900', '4910', '4950'], true) => 'less',
+                    in_array($root, ['4000', '4050'], true) => 'sales',
+                    str_starts_with((string) $a->subtype, 'contra_') => 'less',
+                    default => null,
+                },
+                'expense' => $a->subtype === 'cogs' || $root === '5000' ? 'cost' : null,
+                default => null,
+            };
+            if ($bucket) {
+                $ids[$bucket][] = (int) $a->id;
+            }
         }
-        $totS = (float) $byDay->sum('sales');
-        $totR = (float) $byDay->sum('ret');
-        $totO = (int) $byDay->sum('orders');
-        $rows[] = self::row('total', ['Total', $totO, $totS, -$totR, $totS - $totR]);
+        $in = fn (string $k) => implode(',', $ids[$k] ?: [0]);
 
-        $channels = Order::whereIn('id', $orderIds)->groupBy('source')->selectRaw('source, COUNT(*) as n, SUM(total_amount) as amt')->get();
-        if ($channels->isNotEmpty()) {
-            $rows[] = self::row('head', ['Channel অনুযায়ী', null, null, null, null]);
-            foreach ($channels as $c) {
-                $rows[] = self::row('line', [ucfirst((is_object($c->source) ? $c->source->value : (string) $c->source) ?: 'Other'), (int) $c->n, (float) $c->amt, null, null]);
+        $ofType = fn ($q) => $type === 'other'
+            ? $q->where(fn ($w) => $w->whereNull('o.source')->orWhereNotIn('o.source', $known))
+            : $q->where('o.source', $type);
+        // "sale", "sale_<time>" — but not "sales_return".
+        $isSale = "e.purpose LIKE 'sale%' AND e.purpose NOT LIKE 'sales_return%'";
+
+        $books = fn () => DB::table('journal_entry_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
+            ->leftJoin('orders as o', fn ($j) => $j->on('o.id', '=', 'e.source_id')->where('e.source_type', '=', Order::class))
+            ->where('e.status', JournalEntryStatus::POSTED->value)->whereBetween('e.entry_date', $dates)
+            ->whereIn('l.account_id', array_merge(...array_values($ids)) ?: [0])
+            ->when($type, $ofType)
+            ->selectRaw("SUM(CASE WHEN l.account_id IN ({$in('sales')}) THEN l.credit - l.debit ELSE 0 END) as sales,
+                SUM(CASE WHEN l.account_id IN ({$in('less')}) THEN l.debit - l.credit ELSE 0 END) as less,
+                SUM(CASE WHEN l.account_id IN ({$in('cost')}) THEN l.debit - l.credit ELSE 0 END) as cost,
+                COUNT(DISTINCT CASE WHEN o.id IS NOT NULL AND {$isSale} THEN o.id END) as orders");
+
+        $add = function (array $sum, object $r): array {
+            foreach (['orders', 'sales', 'less', 'cost'] as $k) {
+                $sum[$k] = ($sum[$k] ?? 0) + (float) $r->{$k};
+            }
+
+            return $sum;
+        };
+        $zero = ['orders' => 0, 'sales' => 0, 'less' => 0, 'cost' => 0];
+        $key = fn ($source) => isset($types[(string) $source]) ? (string) $source : 'other';
+
+        $byType = [];
+        foreach ($books()->addSelect('o.source')->groupBy('o.source')->get() as $r) {
+            $byType[$key($r->source)] = $add($byType[$key($r->source)] ?? $zero, $r);
+        }
+        $tot = $zero;
+        foreach ($byType as $t) {
+            $tot = $add($tot, (object) $t);
+        }
+        $net = $tot['sales'] - $tot['less'];
+
+        $line = fn (string $kind, string $label, array $t, bool $share = false) => self::row($kind, [
+            $label, (int) $t['orders'], $t['sales'], 0 - $t['less'], $t['sales'] - $t['less'], $t['cost'], $t['sales'] - $t['less'] - $t['cost'],
+            $share && $net > 0 ? round(($t['sales'] - $t['less']) / $net * 100, 1) : null,
+        ], [3 => 'red']);
+        $head = fn (string $label) => self::row('head', [$label, null, null, null, null, null, null, null]);
+
+        $rows = [$head('কোথা থেকে বিক্রি · By type')];
+        foreach (array_intersect_key($types, $byType) as $k => $label) {
+            $rows[] = $line('line', $label, $byType[$k], true);
+        }
+        if (! $byType) {
+            $rows[] = self::row('line', ['এই সময়ে খাতায় কোনো বিক্রি ওঠেনি', null, null, null, null, null, null, null]);
+        }
+        $rows[] = $line('total', 'মোট · Total', $tot, true);
+
+        // Sold but not posted: no posted sale entry, whatever its date.
+        $waiting = DB::table('orders as o')
+            ->whereIn('o.status', [OrderStatus::CONFIRMED->value, OrderStatus::PROCESSING->value, OrderStatus::SHIPPED->value, OrderStatus::DELIVERED->value, OrderStatus::PARTIALLY_RETURNED->value])
+            ->where(fn ($q) => $q->whereBetween('o.placed_at', [$from->startOfDay(), $to->endOfDay()])
+                ->orWhere(fn ($w) => $w->whereNull('o.placed_at')->whereBetween('o.created_at', [$from->startOfDay(), $to->endOfDay()])))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('journal_entries as e')->whereColumn('e.source_id', 'o.id')
+                ->where('e.source_type', Order::class)->where('e.status', JournalEntryStatus::POSTED->value)->whereRaw($isSale))
+            ->when($type, $ofType)
+            ->groupBy('o.source')->selectRaw('o.source, COUNT(*) as orders, SUM(o.total_amount - o.tax_amount - o.charges_amount) as amt')->get();
+        $wait = [];
+        foreach ($waiting as $w) {
+            $k = $key($w->source);
+            $wait[$k] = [($wait[$k][0] ?? 0) + (int) $w->orders, ($wait[$k][1] ?? 0) + (float) $w->amt];
+        }
+        $waitN = array_sum(array_column($wait, 0));
+        $waitAmt = array_sum(array_column($wait, 1));
+        if ($wait) {
+            $rows[] = $head('অর্ডার হয়েছে, খাতায় এখনো ওঠেনি (উপরের মোটে নেই)');
+            foreach (array_intersect_key($types, $wait) as $k => $label) {
+                $rows[] = self::row('line', [$label, $wait[$k][0], null, null, $wait[$k][1], null, null, null], [4 => 'amber']);
+            }
+            $rows[] = self::row('total', ['মোট বাকি', $waitN, null, null, $waitAmt, null, null, null], [4 => 'amber']);
+        }
+
+        // A long period reads better by month.
+        $monthly = $from->diffInDays($to) > 62;
+        $slot = $monthly ? "DATE_FORMAT(e.entry_date, '%Y-%m-01')" : 'e.entry_date';
+        $byDay = $books()->selectRaw("{$slot} as d")->groupByRaw($slot)->orderByRaw($slot)->get();
+        if ($byDay->isNotEmpty()) {
+            $rows[] = $head($monthly ? 'মাস অনুযায়ী · By month' : 'দিন অনুযায়ী · By day');
+            foreach ($byDay as $d) {
+                $rows[] = $line('line', CarbonImmutable::parse($d->d)->format($monthly ? 'F Y' : 'D, d M'), $add($zero, $d));
             }
         }
 
-        $top = DB::table('order_items')->whereIn('order_id', $orderIds)->groupBy('product_name')
-            ->selectRaw('product_name, SUM(quantity) as q, SUM(total_amount) as amt')->orderByDesc('amt')->limit(10)->get();
+        $top = DB::table('order_items as i')->join('orders as o', 'o.id', '=', 'i.order_id')->where('i.is_gift', false)
+            ->whereIn('i.order_id', fn ($q) => $q->select('e.source_id')->from('journal_entries as e')->where('e.source_type', Order::class)
+                ->where('e.status', JournalEntryStatus::POSTED->value)->whereRaw($isSale)->whereBetween('e.entry_date', $dates))
+            ->when($type, $ofType)
+            ->groupBy('i.product_name')->selectRaw('i.product_name, SUM(i.quantity) as q, SUM(i.total_amount) as amt')->orderByDesc('amt')->limit(10)->get();
         if ($top->isNotEmpty()) {
-            $rows[] = self::row('head', ['Top products', null, null, null, null]);
+            $rows[] = $head('সবচেয়ে বেশি বিক্রি · Top products (পিস)');
             foreach ($top as $t) {
-                $rows[] = self::row('line', [$t->product_name, (float) $t->q, (float) $t->amt, null, null]);
+                $rows[] = self::row('line', [$t->product_name, (float) $t->q, (float) $t->amt, null, null, null, null, null]);
             }
+        }
+
+        $profit = $net - $tot['cost'];
+        $n = (int) $tot['orders'];
+        $tiles = [
+            ['নিট বিক্রি · Net sales', $net, $n . ' orders' . ($n ? ' · গড়ে ' . \App\Support\Bdt::money($net / $n) : ''), 'green'],
+            ['মোট লাভ · Gross profit', $profit, $net > 0 ? round($profit / $net * 100, 1) . '% margin' : null, $profit < 0 ? 'red' : null],
+            ['ছাড় + ফেরত', $tot['less'], null, 'red'],
+        ];
+        if ($waitN) {
+            $tiles[] = ['খাতায় ওঠেনি', $waitAmt, $waitN . ' orders', 'amber'];
         }
 
         return [
-            'columns' => [['Particulars', 'text'], ['Orders / qty', 'num'], ['Sales', 'money'], ['Returns', 'money'], ['Net', 'money']], 'rows' => $rows,
-            'tiles' => [['Gross sales', $totS, $totO . ' orders', null], ['Returns', $totR, null, 'red'], ['Net sales', $totS - $totR, $totO ? 'Avg ' . \App\Support\Bdt::money(($totS - $totR) / $totO) . ' / order' : null, 'green']],
+            'period' => self::label($from, $to) . ($type ? ' · ' . $types[$type] : ''),
+            'columns' => [['বিবরণ', 'text'], ['অর্ডার', 'num'], ['বিক্রি', 'money'], ['ছাড় + ফেরত', 'money'], ['নিট বিক্রি', 'money'], ['মালের দাম', 'money'], ['লাভ', 'money'], ['ভাগ', 'pct']],
+            'rows' => $rows, 'tiles' => $tiles,
+            'note' => 'বিক্রি, ফেরত ও লাভ খাতা থেকে নেওয়া, লাভ-ক্ষতি রিপোর্টের সাথে মিলবে; ডেলিভারি চার্জ বিক্রির মধ্যে আছে।'
+                . ($waitN ? ' অর্ডার Delivered হয়ে post হলে তবেই খাতায় ওঠে। POS-এর বিক্রি Confirmed অবস্থায় থাকে, তাই post না হওয়া পর্যন্ত আলাদা দেখানো হয়।' : ''),
         ];
     }
 

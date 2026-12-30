@@ -53,6 +53,10 @@ class Reports extends Component
     #[Url(as: 'profile', except: 0)]
     public int $profileId = 0;
 
+    /** Sales report: one type only (website, pos …); '' = all. */
+    #[Url(as: 'type', except: '')]
+    public string $saleType = '';
+
     #[Url(except: '')]
     public string $date = '';
 
@@ -93,6 +97,7 @@ class Reports extends Component
         return array_filter([
             'period' => $this->period, 'from' => $this->from ?: null, 'to' => $this->to ?: null, 'as_of' => $this->asOf ?: null,
             'account_id' => $this->accountId ?: null, 'profile_id' => $this->profileId ?: null, 'date' => $this->rep === 'daily' ? $this->day()->toDateString() : null,
+            'source' => $this->rep === 'sales' ? $this->saleType : null,
         ], fn ($v) => $v !== null && $v !== '');
     }
 
@@ -114,7 +119,7 @@ class Reports extends Component
 
     public function updated(string $name): void
     {
-        if (in_array($name, ['period', 'from', 'to', 'asOf', 'accountId', 'profileId'], true)) {
+        if (in_array($name, ['period', 'from', 'to', 'asOf', 'accountId', 'profileId', 'saleType'], true)) {
             unset($this->report, $this->drafts);
         }
         if ($name === 'date') {
@@ -166,6 +171,7 @@ class Reports extends Component
         $q = http_build_query($this->rep === 'daily' ? ['date' => $this->day()->toDateString()] : array_filter([
             'period' => $this->period, 'from' => $this->from, 'to' => $this->to, 'as_of' => $this->asOf,
             'account_id' => $this->accountId ?: null, 'profile_id' => $this->profileId ?: null,
+            'source' => $this->rep === 'sales' ? $this->saleType : null,
         ]));
 
         return route($kind === 'excel' ? 'accounts.reports.export' : 'accounts.reports.print', $this->rep) . ($q ? "?{$q}" : '');
@@ -303,6 +309,7 @@ class Reports extends Component
         $this->asOf = $f['as_of'] ?? '';
         $this->accountId = (int) ($f['account_id'] ?? 0);
         $this->profileId = (int) ($f['profile_id'] ?? 0);
+        $this->saleType = (string) ($f['source'] ?? '');
         $this->date = $s->schedule === 'none' ? ($f['date'] ?? '') : '';
         unset($this->report, $this->daily, $this->closing);
     }

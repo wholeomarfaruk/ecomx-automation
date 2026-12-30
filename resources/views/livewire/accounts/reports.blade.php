@@ -112,6 +112,14 @@
                         <input type="text" readonly placeholder="YYYY-MM-DD" wire:model.live="to" aria-label="To" class="flatpickr-only-date cursor-pointer bg-white rounded-[9px] border border-[#d1d5db] bg-white px-[10px] py-[7px] text-[13px]">
                     @endif
                 @endif
+                @if ($rep === 'sales')
+                    <div class="flex w-full flex-wrap items-center gap-[8px]">
+                        <span class="text-[13px] text-[#4b5563]">কোথা থেকে বিক্রি:</span>
+                        @foreach (['' => 'সব'] + Engine::saleTypes() as $k => $l)
+                            <button type="button" wire:click="$set('saleType', '{{ $k }}')" class="{{ $chip($saleType === $k) }}">{{ $l }}</button>
+                        @endforeach
+                    </div>
+                @endif
                 </div>
             @endif
 
@@ -205,7 +213,7 @@
                             @forelse ($this->saved as $v)
                                 @php $f = (array) $v->filters; $ch = collect((array) $v->channels)->map(fn ($c) => ['archive' => 'archive', 'email' => 'email', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS summary'][$c] ?? $c)->implode(' + '); @endphp
                                 <tr class="border-t border-[#f0f1f4]" wire:key="sv-{{ $v->id }}">
-                                    <td class="px-[20px] py-[11px]"><div class="font-bold">{{ $v->name }}</div><div class="text-[11.5px] text-[#6b7280]">{{ Engine::title($v->report_key) }} · {{ Engine::PERIODS[$f['period'] ?? ''] ?? (($f['as_of'] ?? null) ? 'As of ' . $f['as_of'] : 'Default filter') }}</div></td>
+                                    <td class="px-[20px] py-[11px]"><div class="font-bold">{{ $v->name }}</div><div class="text-[11.5px] text-[#6b7280]">{{ Engine::title($v->report_key) }} · {{ Engine::PERIODS[$f['period'] ?? ''] ?? (($f['as_of'] ?? null) ? 'As of ' . $f['as_of'] : 'Default filter') }}{{ isset($f['source']) ? ' · ' . (Engine::saleTypes()[$f['source']] ?? $f['source']) : '' }}</div></td>
                                     <td class="px-[12px] py-[11px]"><span class="whitespace-nowrap rounded-[6px] bg-[#eef2ff] px-[8px] py-[3px] text-[12px] font-semibold text-[#3730a3]">{{ Saved::SCHEDULES[$v->schedule] ?? $v->schedule }}</span></td>
                                     <td class="px-[12px] py-[11px] text-[#374151]">{{ Saved::RECIPIENTS[$v->recipients] ?? $v->recipients }}{{ $ch ? ' · ' . $ch : '' }}</td>
                                     <td class="whitespace-nowrap px-[12px] py-[11px] text-[#6b7280]">{{ $v->last_run_at?->format('d M, g:i A') ?? '—' }}</td>
