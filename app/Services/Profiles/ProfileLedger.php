@@ -28,7 +28,7 @@ class ProfileLedger
         $a = fn (string $code) => $this->accounts->id($code);
 
         return [
-            'customer' => [$a(LedgerAccounts::RECEIVABLE), $a(LedgerAccounts::CUSTOMER_CREDIT), $a(LedgerAccounts::CUSTOMER_ADVANCE)],
+            'customer' => [$a(LedgerAccounts::RECEIVABLE), $a(LedgerAccounts::PAYABLE)],
             'supplier' => [$a(LedgerAccounts::PAYABLE), $a(LedgerAccounts::SUPPLIER_ADVANCE)],
             'lender'   => Loan::where('master_profile_id', $profile->id)->pluck('loan_payable_account_id')->map(fn ($id) => (int) $id)->all(),
             'owner'    => [$a(LedgerAccounts::CAPITAL), $a(LedgerAccounts::DRAWINGS)],
@@ -49,7 +49,11 @@ class ProfileLedger
             return ['opening' => 0.0, 'rows' => [], 'debit' => 0.0, 'credit' => 0.0, 'closing' => 0.0];
         }
 
-        $base = fn () => $this->lines($profile->id, $accounts);
+        $payable = $this->accounts->id(LedgerAccounts::PAYABLE);
+        $base = fn () => $this->lines($profile->id, $accounts)
+            // Accounts Payable is shared: customer lines are advances, the rest supplier bills.
+            ->when($role === 'customer', fn ($q) => $q->where(fn ($w) => $w->where('jl.account_id', '!=', $payable)->orWhereNotNull('c.id')))
+            ->when($role === 'supplier', fn ($q) => $q->where(fn ($w) => $w->where('jl.account_id', '!=', $payable)->orWhereNull('c.id')));
 
         $opening = $from
             ? (float) $base()->where('je.entry_date', '<', $from)->sum(DB::raw('jl.debit - jl.credit'))
@@ -59,7 +63,7 @@ class ProfileLedger
             ->when($from, fn ($q) => $q->where('je.entry_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('je.entry_date', '<=', $to))
             ->orderBy('je.entry_date')->orderBy('je.id')->orderBy('jl.id')
-            ->get(['jl.id', 'jl.debit', 'jl.credit', 'jl.account_id', 'jl.memo', 'je.id as entry_id', 'je.entry_number', 'je.entry_date', 'je.description']);
+            ->get(['jl.id', 'jl.debit', 'jl.credit', 'jl.account_id', 'jl.memo', 'c.id as customer_id', 'je.id as entry_id', 'je.entry_number', 'je.entry_date', 'je.description']);
 
         $roleOf = [];
         foreach ($byRole as $r => $ids) {
@@ -71,7 +75,7 @@ class ProfileLedger
         $via = $this->cashAccountNames($lines->pluck('entry_id')->unique()->all());
 
         $running = $opening;
-        $rows = $lines->map(function ($l) use (&$running, $roleOf, $via) {
+        $rows = $lines->map(function ($l) use (&$running, $roleOf, $via, $payable) {
             $running += (float) $l->debit - (float) $l->credit;
 
             return [
@@ -79,7 +83,7 @@ class ProfileLedger
                 'date'     => \Carbon\Carbon::parse($l->entry_date),
                 'ref'      => $l->entry_number,
                 'text'     => $l->description ?: ($l->memo ?: 'Journal entry'),
-                'sub'      => $via[$l->entry_id] ?? ucfirst($roleOf[$l->account_id] ?? ''),
+                'sub'      => $via[$l->entry_id] ?? ucfirst((int) $l->account_id === $payable ? ($l->customer_id ? 'customer' : 'supplier') : ($roleOf[$l->account_id] ?? '')),
                 'debit'    => (float) $l->debit,
                 'credit'   => (float) $l->credit,
                 'balance'  => round($running, 2),

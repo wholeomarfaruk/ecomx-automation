@@ -665,8 +665,7 @@ trait HandlesSupplierInvoiceModal
 
     protected function accountId(string $code): int
     {
-        return Account::where('code', $code)->value('id')
-            ?? throw new \RuntimeException("Chart of accounts is missing account code {$code}.");
+        return app(\App\Services\Profiles\LedgerAccounts::class)->require($code);
     }
 
     /**

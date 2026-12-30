@@ -149,7 +149,7 @@ class PostOrderReturn
 
         if ($alreadyPaid > 0) {
             $lines[] = [
-                'account_id'     => $this->accountId('2150'),
+                'account_id'     => $this->accountId('2100'),
                 'credit'         => $alreadyPaid,
                 'subledger_type' => $customer ? Customer::class : null,
                 'subledger_id'   => $customer?->id,
@@ -359,7 +359,6 @@ class PostOrderReturn
 
     protected function accountId(string $code): int
     {
-        return Account::where('code', $code)->value('id')
-            ?? throw new \RuntimeException("Chart of accounts is missing account code {$code}.");
+        return app(\App\Services\Profiles\LedgerAccounts::class)->require($code);
     }
 }

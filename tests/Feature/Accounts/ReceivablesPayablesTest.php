@@ -48,7 +48,7 @@ class ReceivablesPayablesTest extends TestCase
 
     protected function account(string $code): Account
     {
-        return Account::where('code', $code)->firstOrFail();
+        return Account::findOrFail(app(\App\Services\Profiles\LedgerAccounts::class)->require($code));
     }
 
     protected function makeCustomer(): Customer
@@ -233,16 +233,16 @@ class ReceivablesPayablesTest extends TestCase
 
         app(PostCustomerCreditIssue::class)->handle(
             $customer, $this->account('1030')->id, $this->account('1100')->id,
-            $this->account('2150')->id, 7000, 5000, '2026-09-10',
+            $this->account('2100')->id, 7000, 5000, '2026-09-10',
         );
 
-        $this->assertSame(2000.0, $this->account('2150')->balance());
+        $this->assertSame(2000.0, $this->account('2100')->balance());
 
         app(ApplyCustomerCredit::class)->handle(
-            $customer, $this->account('2150')->id, $this->account('4000')->id, 2000, '2026-09-11',
+            $customer, $this->account('2100')->id, $this->account('4000')->id, 2000, '2026-09-11',
         );
 
-        $this->assertSame(0.0, $this->account('2150')->balance());
+        $this->assertSame(0.0, $this->account('2100')->balance());
         $this->assertSame(2000.0, $this->account('4000')->balance());
     }
 
@@ -252,15 +252,15 @@ class ReceivablesPayablesTest extends TestCase
 
         app(PostCustomerCreditIssue::class)->handle(
             $customer, $this->account('1030')->id, $this->account('1100')->id,
-            $this->account('2150')->id, 2000, 0, '2026-09-10',
+            $this->account('2100')->id, 2000, 0, '2026-09-10',
         );
 
         app(PostRefund::class)->handle(
-            $this->account('2150')->id, $this->account('1030')->id, 2000, '2026-09-11',
+            $this->account('2100')->id, $this->account('1030')->id, 2000, '2026-09-11',
             TransactionType::REFUND, null, $customer->id,
         );
 
-        $this->assertSame(0.0, $this->account('2150')->balance());
+        $this->assertSame(0.0, $this->account('2100')->balance());
     }
 
     public function test_case_3_10_bad_debt_write_off(): void
@@ -273,12 +273,12 @@ class ReceivablesPayablesTest extends TestCase
         );
 
         app(WriteOffBadDebt::class)->handle(
-            $customer, $this->account('5600')->id, $this->account('1100')->id,
+            $customer, $this->account('5190')->id, $this->account('1100')->id,
             3000, '2026-09-15', $sale['invoice'],
         );
 
         $this->assertSame(0.0, $this->account('1100')->balance());
-        $this->assertSame(3000.0, $this->account('5600')->balance());
+        $this->assertSame(3000.0, $this->account('5190')->balance());
         $this->assertSame('written_off', $sale['invoice']->fresh()->status);
     }
 

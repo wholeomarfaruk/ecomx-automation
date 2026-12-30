@@ -11,7 +11,7 @@ use Livewire\WithPagination;
 /**
  * Full statement for one customer: every posted journal_entry_line whose
  * subledger points at this Customer — regardless of which account it hit
- * (Accounts Receivable 1100, Customer Credit 2150, Customer Advance 2160,
+ * (Accounts Receivable 1100, advances and store credit in Accounts Payable 2100,
  * ...) — oldest-first with a running balance, mirroring CashBankLedger's
  * shape but scoped by subledger instead of by a single account. The running
  * balance is kept in "receivable" terms (debit-normal): positive means the

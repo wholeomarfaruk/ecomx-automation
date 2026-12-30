@@ -22,16 +22,16 @@ class PostLostStock
 
     public function handle(Order $order, string $entryDate): void
     {
-        $lossId = Account::where('code', '5910')->value('id');
+        $ledgers = app(\App\Services\Profiles\LedgerAccounts::class);
         $inventoryId = Account::where('code', '1200')->value('id');
 
-        if (! $lossId || ! $inventoryId) {
+        if (! $inventoryId) {
             return;
         }
 
         $order->loadMissing('items.batchAllocations');
 
-        DB::transaction(function () use ($order, $entryDate, $lossId, $inventoryId) {
+        DB::transaction(function () use ($order, $entryDate, $ledgers, $inventoryId) {
             foreach ($order->items as $item) {
                 $delta = round((float) $item->lost_quantity - (float) $item->lost_posted_quantity, 3);
 
@@ -42,6 +42,7 @@ class PostLostStock
                 $amount = round($this->unitCost($item) * abs($delta), 2);
 
                 if ($amount > 0) {
+                    $lossId = $ledgers->require('5910');
                     $this->postJournalEntry->handle([
                         'entry_date'       => $entryDate,
                         'description'      => ($delta > 0 ? 'Lost by courier' : 'Found — lost write-off reversed') . " — {$item->product_name}, Order #{$order->id}",

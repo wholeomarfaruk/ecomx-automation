@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * was ever posted), so this simply draws down the Customer Advance
  * liability instead of Sales Return like RefundOrder does for a
  * post-completion refund. Mirrors RefundOrder's cash-vs-store-credit
- * branching exactly, just pointed at Customer Advance (2160) as the debit
+ * branching exactly, just pointed at Accounts Payable (2100, the customer's side) as the debit
  * side.
  */
 class RefundCustomerAdvance

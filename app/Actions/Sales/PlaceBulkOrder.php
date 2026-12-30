@@ -273,7 +273,7 @@ class PlaceBulkOrder
 
     /**
      * Same as the order page's Add Payment (status paid): a payment row, and
-     * — with the Accounts module on — a Customer Advance journal into the
+     * — with the Accounts module on — an advance journal (Accounts Payable) into the
      * chosen cash/bank/mobile-banking account.
      */
     protected function recordAdvance(Order $order, Customer $customer, float $amount, ?int $accountId, ?string $method): void
@@ -309,8 +309,7 @@ class PlaceBulkOrder
             app(PostCustomerAdvance::class)->handle(
                 customer: $customer,
                 order: $order,
-                customerAdvanceAccountId: Account::where('code', '2160')->value('id')
-                    ?? throw new InvalidArgumentException('Chart of accounts is missing account code 2160.'),
+                customerAdvanceAccountId: app(\App\Services\Profiles\LedgerAccounts::class)->require('2100'),
                 cashAccountId: $account->id,
                 amount: $amount,
                 entryDate: now()->toDateString(),

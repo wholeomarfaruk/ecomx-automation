@@ -35,7 +35,7 @@ class LoansFixedAssetsOwnerEquityTest extends TestCase
 
     protected function account(string $code): Account
     {
-        return Account::where('code', $code)->firstOrFail();
+        return Account::findOrFail(app(\App\Services\Profiles\LedgerAccounts::class)->require($code));
     }
 
     public function test_case_5_1_loan_received_increases_cash_and_liability(): void
@@ -135,11 +135,11 @@ class LoansFixedAssetsOwnerEquityTest extends TestCase
 
         $disposal = app(DisposeFixedAsset::class)->handle(
             $asset, 25000, '2026-09-01', $this->account('1020')->id,
-            $this->account('1510')->id, $this->account('5700')->id, $this->account('4200')->id,
+            $this->account('1510')->id, $this->account('5190')->id, $this->account('4100')->id,
         );
 
         $this->assertSame(-5000.0, (float) $disposal->gain_loss_amount);
-        $this->assertSame(5000.0, $this->account('5700')->balance());
+        $this->assertSame(5000.0, $this->account('5190')->balance());
         $this->assertSame(0.0, $this->account('1500')->balance());
         $this->assertSame('disposed', $asset->fresh()->status);
     }
@@ -154,11 +154,11 @@ class LoansFixedAssetsOwnerEquityTest extends TestCase
 
         $disposal = app(DisposeFixedAsset::class)->handle(
             $asset, 35000, '2026-09-01', $this->account('1020')->id,
-            $this->account('1510')->id, $this->account('5700')->id, $this->account('4200')->id,
+            $this->account('1510')->id, $this->account('5190')->id, $this->account('4100')->id,
         );
 
         $this->assertSame(5000.0, (float) $disposal->gain_loss_amount);
-        $this->assertSame(5000.0, $this->account('4200')->balance());
+        $this->assertSame(5000.0, $this->account('4100')->balance());
     }
 
     public function test_case_8_1_owner_investment_is_equity_not_income(): void

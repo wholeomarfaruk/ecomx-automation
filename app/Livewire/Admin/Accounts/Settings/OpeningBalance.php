@@ -42,7 +42,7 @@ class OpeningBalance extends Component
 
         app(PostOpeningBalance::class)->handle(
             $signedAmounts,
-            Account::where('code', '3950')->value('id'),
+            app(\App\Services\Profiles\LedgerAccounts::class)->require('3950'),
             $this->entryDate,
         );
 

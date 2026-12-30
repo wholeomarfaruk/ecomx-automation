@@ -408,7 +408,7 @@ class Receivables extends Component
                 'date' => today()->toDateString(), 'description' => "Bad debt write-off — {$p->display_name}",
                 'profile_id' => $p->id,
                 'lines' => [
-                    ['account_id' => app(LedgerAccounts::class)->require('5600'), 'debit' => $amount],
+                    ['account_id' => app(LedgerAccounts::class)->require(LedgerAccounts::MISC_EXPENSE), 'debit' => $amount],
                     ['account_id' => $ar, 'credit' => $amount] + $v->partyFields($ar, $p),
                 ],
             ]);

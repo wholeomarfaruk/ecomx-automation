@@ -5,7 +5,6 @@ namespace App\Actions\Accounts;
 use App\Enums\Accounts\TransactionType;
 use App\Enums\Sales\OrderPaymentType;
 use App\Enums\Sales\PaymentMethod;
-use App\Models\Account;
 use App\Models\AccountsCustomerAdvance;
 use App\Models\AccountsCustomerInvoice;
 use App\Models\AccountsPaymentAllocation;
@@ -65,8 +64,8 @@ class ReverseOrder
             $receivableAccountId  = $this->accountId('1100');
             $inventoryAccountId   = $this->accountId('1200');
             $cogsAccountId        = $this->accountId('5000');
-            $customerCreditAccountId = $this->accountId('2150');
-            $customerAdvanceAccountId = $this->accountId('2160');
+            $customerCreditAccountId = $this->accountId('2100');
+            $customerAdvanceAccountId = $this->accountId('2100');
 
             $customer = $order->customer;
             $returnEntry = null;
@@ -189,7 +188,6 @@ class ReverseOrder
 
     protected function accountId(string $code): int
     {
-        return Account::where('code', $code)->value('id')
-            ?? throw new \RuntimeException("Chart of accounts is missing account code {$code}.");
+        return app(\App\Services\Profiles\LedgerAccounts::class)->require($code);
     }
 }

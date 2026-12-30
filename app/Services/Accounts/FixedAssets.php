@@ -25,8 +25,8 @@ class FixedAssets
     public const ACCUMULATED = '1510';
     public const EXPENSE = '5500';
     public const REPAIRS = '5160';
-    public const GAIN = '4200';
-    public const LOSS = '5700';
+    public const GAIN = '4100';
+    public const LOSS = '5190';
 
     public function __construct(protected Vouchers $vouchers, protected \App\Services\Profiles\LedgerAccounts $ledgers) {}
 
@@ -116,7 +116,7 @@ class FixedAssets
     /** Draft expense in Repairs & maintenance for the asset. */
     public function repair(FixedAsset $a, float $amount, int $accountId, string $date, ?string $note, bool $stillInRepair): JournalEntry
     {
-        $repairs = $this->ledgers->id(self::REPAIRS) ?: $this->ledgers->require('5100');
+        $repairs = $this->ledgers->require(self::REPAIRS);
         $entry = $this->vouchers->draft([
             'type' => 'expense', 'date' => $date, 'description' => 'Repair — ' . $a->name . ($note ? " · {$note}" : ''),
             'money_account_id' => $accountId, 'source_type' => FixedAsset::class, 'source_id' => $a->id, 'purpose' => 'repair_' . now()->format('YmdHis'),

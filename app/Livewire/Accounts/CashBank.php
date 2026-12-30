@@ -246,7 +246,7 @@ class CashBank extends Component
             $entry = null;
 
             if (abs($diff) >= 0.5) {
-                $shortLedger = app(LedgerAccounts::class)->require('5900');
+                $shortLedger = app(LedgerAccounts::class)->require(LedgerAccounts::MISC_EXPENSE);
                 $lines = $diff < 0
                     ? [['account_id' => $shortLedger, 'debit' => abs($diff), 'memo' => 'Cash shortage'], ['account_id' => $a['id'], 'credit' => abs($diff)]]
                     : [['account_id' => $a['id'], 'debit' => $diff], ['account_id' => $shortLedger, 'credit' => $diff, 'memo' => 'Cash excess']];

@@ -365,7 +365,7 @@ class Reports
         $A = ['Cash & bank' => 0, 'Customer receivable' => 0, 'Courier COD receivable' => 0, 'Gateway receivable' => 0, 'Advances given' => 0, 'Inventory (avg cost)' => 0];
         $fixedCost = 0;
         $accum = 0;
-        $L = ['Supplier payable' => 0, 'Loans (lenders)' => 0, 'Salary payable' => 0, 'Customer advances & credit' => 0, 'VAT payable' => 0, 'Rebate payable' => 0];
+        $L = ['Accounts payable' => 0, 'Loans (lenders)' => 0, 'Salary payable' => 0, 'VAT payable' => 0, 'Rebate payable' => 0];
         $E = ['capital' => 0, 'retained' => 0, 'drawings' => 0, 'other' => []];
 
         foreach ($this->accounts() as $a) {
@@ -390,10 +390,9 @@ class Reports
                 };
             } elseif ($type === 'liability') {
                 match (true) {
-                    $root === '2100' => $L['Supplier payable'] += $v,
+                    $root === '2100' => $L['Accounts payable'] += $v,
                     $root === '2200' => $L['Loans (lenders)'] += $v,
                     $root === '2400' => $L['Salary payable'] += $v,
-                    in_array($root, ['2150', '2160'], true) => $L['Customer advances & credit'] += $v,
                     $root === '2300' => $L['VAT payable'] += $v,
                     $root === '2450' => $L['Rebate payable'] += $v,
                     default => $L[$a->name] = ($L[$a->name] ?? 0) + $v,
@@ -427,7 +426,7 @@ class Reports
 
         $right = [self::row('head', ['Liabilities', null])];
         foreach ($L as $n => $v) {
-            if (abs($v) >= 0.005 || in_array($n, ['Supplier payable', 'Loans (lenders)'], true)) {
+            if (abs($v) >= 0.005 || in_array($n, ['Accounts payable', 'Loans (lenders)'], true)) {
                 $right[] = self::row('line', [$n, $v]);
             }
         }
@@ -493,7 +492,7 @@ class Reports
         $lines = DB::table('journal_entry_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
             ->where('e.status', JournalEntryStatus::POSTED->value)->whereBetween('e.entry_date', [$from->toDateString(), $to->toDateString()])
             ->whereIn('l.journal_entry_id', DB::table('journal_entry_lines')->whereIn('account_id', $cashIds ?: [0])->select('journal_entry_id'))
-            ->get(['l.journal_entry_id', 'l.account_id', 'l.debit', 'l.credit'])->groupBy('journal_entry_id');
+            ->get(['l.journal_entry_id', 'l.account_id', 'l.debit', 'l.credit', 'l.subledger_type'])->groupBy('journal_entry_id');
 
         $buckets = ['Operating' => [], 'Investing' => [], 'Financing' => []];
         foreach ($lines as $ls) {
@@ -508,10 +507,10 @@ class Reports
             $type = $a ? $a->type->value : '';
             [$bucket, $label] = match (true) {
                 ! $a => ['Operating', 'Other'],
-                in_array($root, ['1500', '1510', '4200', '5700'], true) => ['Investing', 'Fixed assets'],
+                in_array($root, ['1500', '1510'], true) => ['Investing', 'Fixed assets'],
                 $root === '2200' || $root === '5400' => ['Financing', $delta > 0 ? 'Loans received' : 'Loan repayments & interest'],
                 $type === 'equity' => ['Financing', $root === '3100' ? 'Owner drawings' : 'Owner capital'],
-                in_array($root, ['1100', '4000', '4050', '2150', '2160'], true) || $a->subtype === 'courier' => ['Operating', 'Received from customers'],
+                in_array($root, ['1100', '4000', '4050'], true) || $a->subtype === 'courier' || ($root === '2100' && $other->subledger_type === \App\Models\Customer::class) => ['Operating', 'Received from customers'],
                 in_array($root, ['2100', '1150', '1200'], true) => ['Operating', 'Paid to suppliers'],
                 in_array($root, ['2400', '1160'], true) || $a->code === '5130' => ['Operating', 'Salary & staff advances'],
                 $type === 'expense' => ['Operating', 'Expenses'],

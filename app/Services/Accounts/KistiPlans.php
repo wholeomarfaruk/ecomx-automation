@@ -149,7 +149,7 @@ class KistiPlans
         $out = ['sms' => 0, 'fees' => 0, 'blocked' => 0];
         $sms = app(\App\Actions\Profiles\SendProfileSms::class);
         $ar = $this->ledgers->id(LedgerAccounts::RECEIVABLE);
-        $fee = $this->ledgers->id('4150');
+        $fee = $this->ledgers->id('4100');
 
         $open = Installment::with('plan.profile.roles')->where('status', '!=', 'paid')
             ->whereHas('plan', fn ($q) => $q->where('role', 'customer')->where('status', 'active'))

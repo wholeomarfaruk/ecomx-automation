@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
  * itself (lender / owner / employee postings), or when it hits one of the
  * profile's loan accounts.
  *
+ * Accounts Payable holds both sides: a line of a Customer row is an advance /
+ * store credit, any other line is what we owe a supplier.
+ *
  * Columns are positive in their natural direction: receivable = they owe
  * us, payable = we owe them, and so on.
  */
@@ -50,8 +53,8 @@ class ProfileBalances
             ->groupByRaw($profileId)
             ->selectRaw("{$profileId} as profile_id")
             ->selectRaw($sum('jl.account_id = ' . $a(LedgerAccounts::RECEIVABLE), 'dr') . ' as receivable')
-            ->selectRaw($sum('jl.account_id IN (' . $a(LedgerAccounts::CUSTOMER_CREDIT) . ', ' . $a(LedgerAccounts::CUSTOMER_ADVANCE) . ')', 'cr') . ' as customer_advance')
-            ->selectRaw($sum('jl.account_id = ' . $a(LedgerAccounts::PAYABLE), 'cr') . ' as payable')
+            ->selectRaw($sum('jl.account_id = ' . $a(LedgerAccounts::PAYABLE) . ' AND c.id IS NOT NULL', 'cr') . ' as customer_advance')
+            ->selectRaw($sum('jl.account_id = ' . $a(LedgerAccounts::PAYABLE) . ' AND c.id IS NULL', 'cr') . ' as payable')
             ->selectRaw($sum('jl.account_id = ' . $a(LedgerAccounts::SUPPLIER_ADVANCE), 'dr') . ' as supplier_advance')
             ->selectRaw($sum('l.id IS NOT NULL', 'cr') . ' as loan')
             ->selectRaw($sum('jl.account_id = ' . $a(LedgerAccounts::CAPITAL), 'cr') . ' as capital')

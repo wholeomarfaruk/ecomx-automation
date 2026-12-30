@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Accounts\Settings;
 use App\Enums\Accounts\AccountType;
 use App\Enums\Accounts\JournalEntryStatus;
 use App\Models\Account;
+use App\Services\Profiles\LedgerAccounts;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
@@ -13,8 +14,8 @@ use Livewire\Component;
 /**
  * A short chart of accounts: five groups with totals, each main account on one
  * line with its sub-accounts folded inside. Accounts nothing was posted to yet
- * are kept behind "Show unused" — they stay in place because orders, bills and
- * payroll post to them by code. New non-system accounts can be added. System accounts (seeded by AccountSeeder) are
+ * are kept behind "Show unused". Loan, VAT, fixed asset … heads appear on first
+ * use (LedgerAccounts::ON_DEMAND). New non-system accounts can be added. System accounts (seeded by AccountSeeder) are
  * shown but not editable/deletable from here — see Account::$fillable and
  * the is_system flag.
  */
@@ -45,8 +46,14 @@ class ChartOfAccounts extends Component
 
         $parent = Account::findOrFail($this->newParentId);
 
+        // Next free number under the parent (1010 → 10101 …); removed heads keep their code.
+        $code = (int) Account::withTrashed()->where('parent_id', $parent->id)->max('code') ?: (int) $parent->code * 10;
+        do {
+            $code++;
+        } while (isset(LedgerAccounts::ON_DEMAND[(string) $code]) || Account::withTrashed()->where('code', (string) $code)->exists());
+
         $account = Account::create([
-            'code'           => (string) ((int) Account::max('code') + 1),
+            'code'           => (string) $code,
             'name'           => $this->newName,
             'type'           => $parent->type,
             'subtype'        => $parent->subtype,

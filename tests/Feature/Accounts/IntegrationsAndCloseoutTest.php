@@ -41,7 +41,7 @@ class IntegrationsAndCloseoutTest extends TestCase
 
     protected function account(string $code): Account
     {
-        return Account::where('code', $code)->firstOrFail();
+        return Account::findOrFail(app(\App\Services\Profiles\LedgerAccounts::class)->require($code));
     }
 
     public function test_case_6_2_recurring_expense_posts_and_advances_next_run_date(): void
@@ -115,12 +115,12 @@ class IntegrationsAndCloseoutTest extends TestCase
 
         $settlement = app(PostGatewaySettlement::class)->handle(
             $gatewayAccount->id, 2000, 40, '2026-09-10',
-            $this->account('1020')->id, $this->account('5310')->id,
+            $this->account('1020')->id, $this->account('5300')->id,
         );
 
         $this->assertSame(1960.0, (float) $settlement->net_amount);
         $this->assertSame(1960.0, $this->account('1020')->balance());
-        $this->assertSame(40.0, $this->account('5310')->balance());
+        $this->assertSame(40.0, $this->account('5300')->balance());
     }
 
     public function test_case_12_1_vat_sale_separates_vat_from_sales(): void

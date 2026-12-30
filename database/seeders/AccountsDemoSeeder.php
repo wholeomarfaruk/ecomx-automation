@@ -57,7 +57,7 @@ class AccountsDemoSeeder extends Seeder
         auth()->login($user);
 
         $accounts = Account::query()->get()->keyBy('code');
-        $acc = fn (string $code) => $accounts[$code]->id;
+        $acc = fn (string $code) => $accounts[$code]->id ?? app(\App\Services\Profiles\LedgerAccounts::class)->require($code);
 
         // --- Opening balance (Case 9.1) ---
         app(PostOpeningBalance::class)->handle([
@@ -155,10 +155,10 @@ class AccountsDemoSeeder extends Seeder
             'full_name' => 'Anika Rahman', 'phone' => '01711000004', 'status' => 'active',
         ]);
         app(PostCustomerCreditIssue::class)->handle(
-            $anika, $acc('1030'), $acc('1100'), $acc('2150'), 2000, 0, now()->subDays(7)->toDateString(), 'Overpayment credited'
+            $anika, $acc('1030'), $acc('1100'), $acc('2100'), 2000, 0, now()->subDays(7)->toDateString(), 'Overpayment credited'
         );
         app(ApplyCustomerCredit::class)->handle(
-            $anika, $acc('2150'), $acc('4000'), 1000, now()->subDays(1)->toDateString(), 'Credit applied to new order'
+            $anika, $acc('2100'), $acc('4000'), 1000, now()->subDays(1)->toDateString(), 'Credit applied to new order'
         );
 
         // --- Bad debt write-off (Case 3.10) ---
@@ -175,7 +175,7 @@ class AccountsDemoSeeder extends Seeder
             $orderLost, $acc('1100'), $acc('4000'), $acc('1200'), $acc('5000'), now()->subDays(40)->toDateString()
         );
         app(WriteOffBadDebt::class)->handle(
-            $lost, $acc('5600'), $acc('1100'), 1500, now()->subDays(5)->toDateString(), $saleLost['invoice']
+            $lost, $acc('5190'), $acc('1100'), 1500, now()->subDays(5)->toDateString(), $saleLost['invoice']
         );
 
         // --- VAT sale (Case 12.1) ---
@@ -234,7 +234,7 @@ class AccountsDemoSeeder extends Seeder
         $oldPrinter->update(['accumulated_depreciation' => 10000]);
         app(DisposeFixedAsset::class)->handle(
             $oldPrinter, 3000, now()->subDays(3)->toDateString(),
-            $acc('1010'), $acc('1510'), $acc('5700'), $acc('4200')
+            $acc('1010'), $acc('1510'), $acc('5190'), $acc('4100')
         );
 
         // --- Recurring expense (Case 6.2), one run posted, one still due ---
@@ -273,7 +273,7 @@ class AccountsDemoSeeder extends Seeder
             $bkashGateway->id, $acc('4000'), 3000, now()->subDays(4)->toDateString(), TransactionType::SALE, 'Online payment via bKash'
         );
         app(PostGatewaySettlement::class)->handle(
-            $bkashGateway->id, 3000, 60, now()->subDays(2)->toDateString(), $acc('1020'), $acc('5310')
+            $bkashGateway->id, 3000, 60, now()->subDays(2)->toDateString(), $acc('1020'), $acc('5300')
         );
     }
 

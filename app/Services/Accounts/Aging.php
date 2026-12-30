@@ -58,6 +58,8 @@ class Aging
                 ->leftJoin('suppliers as s', fn ($j) => $j->on('s.id', '=', 'jl.subledger_id')->where('jl.subledger_type', Supplier::class))
                 ->leftJoin('loans as l', 'l.loan_payable_account_id', '=', 'jl.account_id')
                 ->where('jl.account_id', $accountId)
+                // Accounts Payable also holds customers' advances: not a supplier bill.
+                ->when($code === LedgerAccounts::PAYABLE, fn ($q) => $q->whereNull('c.id'))
                 ->where("jl.{$side}", '>', 0)
                 ->where('je.status', JournalEntryStatus::POSTED->value)
                 ->whereIn(DB::raw($expr), $ids->all())

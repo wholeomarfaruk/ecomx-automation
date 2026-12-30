@@ -12,6 +12,9 @@ use Illuminate\Database\Seeder;
  * code/type/normal_balance shouldn't be edited from the UI. Users add their
  * own cash/bank accounts, expense categories, and fixed-asset categories as
  * non-system children under the matching parent below.
+ *
+ * Only the everyday heads: loan, VAT, fixed asset, payroll … heads are made on
+ * first use, see App\Services\Profiles\LedgerAccounts::ON_DEMAND.
  */
 class AccountSeeder extends Seeder
 {
@@ -23,34 +26,20 @@ class AccountSeeder extends Seeder
             ['code' => '1020', 'name' => 'Bank',                       'type' => 'asset',     'subtype' => 'bank'],
             ['code' => '1030', 'name' => 'Mobile Banking',             'type' => 'asset',     'subtype' => 'mobile_banking'],
             ['code' => '1045', 'name' => 'Courier Cash',                'type' => 'asset',     'subtype' => 'courier', 'is_control_account' => true],
-            ['code' => '1050', 'name' => 'Courier COD Receivable',     'type' => 'asset',     'subtype' => 'receivable', 'is_control_account' => true],
-            ['code' => '1060', 'name' => 'Gateway Receivable',         'type' => 'asset',     'subtype' => 'receivable', 'is_control_account' => true],
             ['code' => '1100', 'name' => 'Accounts Receivable',        'type' => 'asset',     'subtype' => 'receivable', 'is_control_account' => true],
-            ['code' => '1150', 'name' => 'Supplier Advance',           'type' => 'asset',     'subtype' => 'receivable', 'is_control_account' => true],
-            ['code' => '1160', 'name' => 'Salary Advance',             'type' => 'asset',     'subtype' => 'receivable', 'is_control_account' => true],
             ['code' => '1200', 'name' => 'Inventory',                  'type' => 'asset',     'subtype' => null],
-            ['code' => '1500', 'name' => 'Fixed Assets',                'type' => 'asset',     'subtype' => 'fixed_asset'],
-            ['code' => '1510', 'name' => 'Accumulated Depreciation',   'type' => 'asset',     'subtype' => 'contra_asset', 'normal_balance' => 'credit'],
 
             // Liabilities
             ['code' => '2100', 'name' => 'Accounts Payable',            'type' => 'liability', 'subtype' => 'payable', 'is_control_account' => true],
-            ['code' => '2150', 'name' => 'Customer Credit',             'type' => 'liability', 'subtype' => 'payable', 'is_control_account' => true],
-            ['code' => '2160', 'name' => 'Customer Advance',            'type' => 'liability', 'subtype' => 'payable', 'is_control_account' => true],
-            ['code' => '2200', 'name' => 'Loan Payable',                'type' => 'liability', 'subtype' => 'payable', 'is_control_account' => true],
-            ['code' => '2300', 'name' => 'VAT Payable',                 'type' => 'liability', 'subtype' => 'tax'],
-            ['code' => '2400', 'name' => 'Salary Payable',              'type' => 'liability', 'subtype' => 'payable', 'is_control_account' => true],
 
             // Equity
             ['code' => '3000', 'name' => 'Owner Capital',               'type' => 'equity',    'subtype' => null],
             ['code' => '3100', 'name' => 'Owner Drawings',              'type' => 'equity',    'subtype' => 'contra_equity', 'normal_balance' => 'debit'],
-            ['code' => '3900', 'name' => 'Retained Earnings',           'type' => 'equity',    'subtype' => null],
-            ['code' => '3950', 'name' => 'Opening Balance Equity',      'type' => 'equity',    'subtype' => null],
 
             // Income
             ['code' => '4000', 'name' => 'Sales',                       'type' => 'income',    'subtype' => null],
             ['code' => '4050', 'name' => 'Shipping Income',             'type' => 'income',    'subtype' => null],
             ['code' => '4100', 'name' => 'Other Income',                'type' => 'income',    'subtype' => null],
-            ['code' => '4200', 'name' => 'Gain on Disposal',            'type' => 'income',    'subtype' => null],
             ['code' => '4900', 'name' => 'Sales Return',                'type' => 'income',    'subtype' => 'contra_income', 'normal_balance' => 'debit'],
             ['code' => '4910', 'name' => 'Sales Discount',              'type' => 'income',    'subtype' => 'contra_income', 'normal_balance' => 'debit'],
 
@@ -58,21 +47,6 @@ class AccountSeeder extends Seeder
             ['code' => '5000', 'name' => 'Cost of Goods Sold',           'type' => 'expense',   'subtype' => 'cogs'],
             ['code' => '5100', 'name' => 'Expenses',                     'type' => 'expense',   'subtype' => null],
             ['code' => '5300', 'name' => 'Transfer / Bank Charge',       'type' => 'expense',   'subtype' => 'fee'],
-            ['code' => '5310', 'name' => 'Gateway Fee',                  'type' => 'expense',   'subtype' => 'fee'],
-            ['code' => '5320', 'name' => 'Conversion Fee',               'type' => 'expense',   'subtype' => 'fee'],
-            ['code' => '5400', 'name' => 'Interest Expense',             'type' => 'expense',   'subtype' => null],
-            ['code' => '5500', 'name' => 'Depreciation Expense',         'type' => 'expense',   'subtype' => null],
-            ['code' => '5600', 'name' => 'Bad Debt Expense',             'type' => 'expense',   'subtype' => null],
-            ['code' => '5700', 'name' => 'Loss on Disposal',             'type' => 'expense',   'subtype' => null],
-            ['code' => '5810', 'name' => 'Commission Expense',           'type' => 'expense',   'subtype' => null],
-            ['code' => '5900', 'name' => 'Cash Short / Excess',          'type' => 'expense',   'subtype' => null],
-            ['code' => '5910', 'name' => 'Stock Loss',                   'type' => 'expense',   'subtype' => null],
-
-            // Accounts Panel: commission & rebate, late fees
-            ['code' => '4950', 'name' => 'Sales Rebate',                 'type' => 'income',    'subtype' => 'contra_income', 'normal_balance' => 'debit'],
-            ['code' => '4150', 'name' => 'Late Fee Income',              'type' => 'income',    'subtype' => null],
-            ['code' => '2450', 'name' => 'Rebate Payable',               'type' => 'liability', 'subtype' => 'payable', 'is_control_account' => true],
-            ['code' => '2410', 'name' => 'Tax Deducted (TDS) Payable',   'type' => 'liability', 'subtype' => 'tax'],
         ];
 
         $expenseSubCategories = [
@@ -81,9 +55,7 @@ class AccountSeeder extends Seeder
             ['code' => '5130', 'name' => 'Salary',             'parent_code' => '5100'],
             ['code' => '5140', 'name' => 'Rent',               'parent_code' => '5100'],
             ['code' => '5150', 'name' => 'Packaging',          'parent_code' => '5100'],
-            ['code' => '5160', 'name' => 'Repairs & maintenance', 'parent_code' => '5100'],
             ['code' => '5170', 'name' => 'Utilities',          'parent_code' => '5100'],
-            ['code' => '5180', 'name' => 'Office & misc',      'parent_code' => '5100'],
             ['code' => '5190', 'name' => 'Miscellaneous Expense', 'parent_code' => '5100'],
         ];
 

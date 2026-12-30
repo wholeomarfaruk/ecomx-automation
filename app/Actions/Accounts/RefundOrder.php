@@ -3,7 +3,6 @@
 namespace App\Actions\Accounts;
 
 use App\Enums\Accounts\TransactionType;
-use App\Models\Account;
 use App\Models\AccountsCustomerInvoice;
 use App\Models\AccountsPaymentAllocation;
 use App\Models\Customer;
@@ -42,7 +41,7 @@ class RefundOrder
         return DB::transaction(function () use ($order, $amount, $entryDate, $asStoreCredit, $cashAccountId, $description) {
             $customer = $order->customer;
             $salesReturnAccountId = $this->accountId('4900');
-            $creditOrCashAccountId = $asStoreCredit ? $this->accountId('2150') : $cashAccountId;
+            $creditOrCashAccountId = $asStoreCredit ? $this->accountId('2100') : $cashAccountId;
 
             if (! $creditOrCashAccountId) {
                 throw new \InvalidArgumentException('A cash/bank account is required for a cash refund.');
@@ -95,7 +94,6 @@ class RefundOrder
 
     protected function accountId(string $code): int
     {
-        return Account::where('code', $code)->value('id')
-            ?? throw new \RuntimeException("Chart of accounts is missing account code {$code}.");
+        return app(\App\Services\Profiles\LedgerAccounts::class)->require($code);
     }
 }

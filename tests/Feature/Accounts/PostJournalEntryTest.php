@@ -41,7 +41,7 @@ class PostJournalEntryTest extends TestCase
 
     protected function account(string $code): Account
     {
-        return Account::where('code', $code)->firstOrFail();
+        return Account::findOrFail(app(\App\Services\Profiles\LedgerAccounts::class)->require($code));
     }
 
     public function test_case_1_1_manual_income(): void
@@ -88,12 +88,12 @@ class PostJournalEntryTest extends TestCase
             12200,
             12000,
             '2026-09-10',
-            $this->account('5320')->id,
+            $this->account('5300')->id,
             200,
         );
 
         $this->assertSame(12000.0, $card->balance());
-        $this->assertSame(200.0, $this->account('5320')->balance());
+        $this->assertSame(200.0, $this->account('5300')->balance());
         $this->assertSame(-12200.0, $this->account('1030')->balance());
     }
 

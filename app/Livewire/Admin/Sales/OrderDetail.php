@@ -299,8 +299,7 @@ class OrderDetail extends Component
 
     protected function accountId(string $code): int
     {
-        return Account::where('code', $code)->value('id')
-            ?? throw new \RuntimeException("Chart of accounts is missing account code {$code}.");
+        return app(\App\Services\Profiles\LedgerAccounts::class)->require($code);
     }
 
     public function updateCourier(): void
@@ -530,7 +529,7 @@ class OrderDetail extends Component
             app(PostCustomerAdvance::class)->handle(
                 customer: $order->customer,
                 order: $order,
-                customerAdvanceAccountId: $this->accountId('2160'),
+                customerAdvanceAccountId: $this->accountId('2100'),
                 cashAccountId: $cashAccount->id,
                 amount: (float) $payment->amount,
                 entryDate: now()->toDateString(),
@@ -620,8 +619,8 @@ class OrderDetail extends Component
                     entryDate: now()->toDateString(),
                     asStoreCredit: $this->refundAsStoreCredit,
                     cashAccountId: $cashAccount?->id,
-                    customerAdvanceAccountId: $this->accountId('2160'),
-                    customerCreditAccountId: $this->accountId('2150'),
+                    customerAdvanceAccountId: $this->accountId('2100'),
+                    customerCreditAccountId: $this->accountId('2100'),
                     description: $this->refundNote ?: null,
                 );
             }

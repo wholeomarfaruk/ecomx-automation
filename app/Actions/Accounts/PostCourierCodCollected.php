@@ -6,7 +6,6 @@ use App\Enums\Accounts\TransactionType;
 use App\Enums\Sales\OrderPaymentType;
 use App\Enums\Sales\PaymentMethod;
 use App\Enums\Sales\PaymentStatus;
-use App\Models\Account;
 use App\Models\AccountsCustomerAdvance;
 use App\Models\AccountsCustomerInvoice;
 use App\Models\AccountsPaymentAllocation;
@@ -101,7 +100,7 @@ class PostCourierCodCollected
             $invoice = AccountsCustomerInvoice::where('order_id', $order->id)->first();
             $description = "COD collected {$when} — Order #{$order->id} ({$shipment->tracking_number})";
 
-            $creditAccountId = $invoice ? $this->accountId('1100') : $this->accountId('2160');
+            $creditAccountId = $invoice ? $this->accountId('1100') : $this->accountId('2100');
 
             $lines = [];
 
@@ -166,7 +165,6 @@ class PostCourierCodCollected
 
     protected function accountId(string $code): int
     {
-        return Account::where('code', $code)->value('id')
-            ?? throw new \RuntimeException("Chart of accounts is missing account code {$code}.");
+        return app(\App\Services\Profiles\LedgerAccounts::class)->require($code);
     }
 }

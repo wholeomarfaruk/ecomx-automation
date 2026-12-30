@@ -3,7 +3,6 @@
 namespace App\Actions\Accounts;
 
 use App\Exceptions\Accounts\DuplicateJournalEntryException;
-use App\Models\Account;
 use App\Models\AccountsCustomerAdvance;
 use App\Models\InventoryStockMovement;
 use App\Models\JournalEntry;
@@ -255,7 +254,6 @@ class PostOrderCompletion
 
     protected function accountId(string $code): int
     {
-        return Account::where('code', $code)->value('id')
-            ?? throw new \RuntimeException("Chart of accounts is missing account code {$code}.");
+        return app(\App\Services\Profiles\LedgerAccounts::class)->require($code);
     }
 }

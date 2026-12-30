@@ -34,8 +34,11 @@ class PostLoanReceived
         ) {
             $parent = \App\Models\Account::findOrFail($loanPayableParentAccountId);
 
+            // Past every code in use, removed heads included.
+            $code = (int) \App\Models\Account::withTrashed()->pluck('code')->map(fn ($c) => (int) $c)->max() + 1;
+
             $loanAccount = \App\Models\Account::create([
-                'code'           => (string) ((int) \App\Models\Account::max('code') + 1),
+                'code'           => (string) $code,
                 'name'           => "Loan Payable — {$name}",
                 'type'           => $parent->type,
                 'subtype'        => $parent->subtype,

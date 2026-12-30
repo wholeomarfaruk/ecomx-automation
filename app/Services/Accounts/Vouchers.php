@@ -606,7 +606,11 @@ class Vouchers
         }
 
         $code = Account::whereKey($accountId)->value('code');
-        $customerLedgers = [LedgerAccounts::RECEIVABLE, LedgerAccounts::CUSTOMER_CREDIT, LedgerAccounts::CUSTOMER_ADVANCE];
+        $customerLedgers = [LedgerAccounts::RECEIVABLE];
+        // Accounts Payable also holds customers' advances and store credit.
+        if ($code === LedgerAccounts::PAYABLE && $profile->hasRole('customer') && ! $profile->hasRole('supplier')) {
+            $customerLedgers[] = LedgerAccounts::PAYABLE;
+        }
         $supplierLedgers = [LedgerAccounts::PAYABLE, LedgerAccounts::SUPPLIER_ADVANCE];
 
         if (in_array($code, $customerLedgers, true)) {
@@ -634,7 +638,7 @@ class Vouchers
             $type === 'receipt' && $profile?->hasRole('owner')    => LedgerAccounts::CAPITAL,
             $type === 'receipt'                                    => '4100',
             $type === 'payment' && $profile?->hasRole('supplier') => LedgerAccounts::PAYABLE,
-            $type === 'payment' && $profile?->hasRole('employee') => LedgerAccounts::SALARY_PAYABLE,
+            $type === 'payment' && $profile?->hasRole('employee') => $this->ledgers->id(LedgerAccounts::SALARY_PAYABLE) ? LedgerAccounts::SALARY_PAYABLE : LedgerAccounts::SALARY_EXPENSE,
             $type === 'payment' && $profile?->hasRole('owner')    => LedgerAccounts::DRAWINGS,
             default                                                => null,
         };

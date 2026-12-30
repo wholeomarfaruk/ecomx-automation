@@ -385,9 +385,9 @@ class Commission
         $credit = match ($method) {
             'cash' => $cashAccountId ?: throw new RuntimeException('Choose the account to pay from.'),
             'deduct_due' => $this->ledgers->require(LedgerAccounts::RECEIVABLE),
-            default => $this->ledgers->require(LedgerAccounts::CUSTOMER_CREDIT),
+            default => $this->ledgers->require(LedgerAccounts::PAYABLE),          // kept for the customer
         };
-        $lines[] = ['account_id' => $credit, 'credit' => $amount] + ($method === 'cash' ? [] : $this->vouchers->partyFields($credit, $profile));
+        $lines[] = ['account_id' => $credit, 'credit' => $amount] + ($method === 'cash' ? [] : $this->vouchers->partyFields($this->ledgers->require(LedgerAccounts::RECEIVABLE), $profile));
 
         return DB::transaction(function () use ($s, $profile, $amount, $method, $cashAccountId, $start, $end, $rate, $advance, $lines) {
             $entry = $this->vouchers->draft([

@@ -266,7 +266,7 @@ class Payroll
                 $i->update(['status' => (float) $i->net > 0.005 ? 'unpaid' : 'paid']);
             }
             if ($tax > 0) {
-                $lines[] = ['account_id' => $this->ledger(self::TDS_PAYABLE, 'Tax Deducted (TDS) Payable', 'liability', 'tax', 'credit'), 'credit' => round($tax, 2), 'memo' => 'Salary tax deducted'];
+                $lines[] = ['account_id' => $this->accounts->require(self::TDS_PAYABLE), 'credit' => round($tax, 2), 'memo' => 'Salary tax deducted'];
             }
             if ($other > 0) {
                 $lines[] = ['account_id' => $this->accounts->require(self::OTHER_INCOME), 'credit' => round($other, 2), 'memo' => 'Salary fines & other deductions'];
@@ -479,12 +479,4 @@ class Payroll
         return $cuts;
     }
 
-    /** Ledger by code, created on first use (older installs may not have it yet). */
-    protected function ledger(string $code, string $name, string $type, ?string $subtype, string $normal): int
-    {
-        return $this->accounts->id($code) ?: \App\Models\Account::create([
-            'code' => $code, 'name' => $name, 'type' => $type, 'subtype' => $subtype, 'normal_balance' => $normal,
-            'is_system' => true, 'is_active' => true,
-        ])->id;
-    }
 }
