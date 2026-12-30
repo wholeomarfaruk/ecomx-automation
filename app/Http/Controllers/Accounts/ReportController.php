@@ -73,24 +73,36 @@ class ReportController extends Controller
         return response()->streamDownload(function () use ($r) {
             $out = fopen('php://output', 'w');
             fwrite($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
-            fputcsv($out, [$r['title'], $r['period']]);
+            $this->putRow($out, [$r['title'], $r['period']]);
             foreach ($r['tiles'] ?? [] as $t) {
-                fputcsv($out, [$t[0], $t[1], $t[2]]);
+                $this->putRow($out, [$t[0], $t[1], $t[2]]);
             }
-            fputcsv($out, []);
+            $this->putRow($out, []);
             $sections = ! empty($r['split']) ? $r['split'] : ['' => $r['rows']];
             foreach ($sections as $title => $rows) {
                 if ($title) {
-                    fputcsv($out, [$title]);
+                    $this->putRow($out, [$title]);
                 }
-                fputcsv($out, ! empty($r['split']) ? ['Particulars', 'Amount'] : array_column($r['columns'], 0));
+                $this->putRow($out, ! empty($r['split']) ? ['Particulars', 'Amount'] : array_column($r['columns'], 0));
                 foreach ($rows as $row) {
-                    fputcsv($out, array_map(fn ($c) => is_float($c) ? round($c, 2) : $c, $row['cells']));
+                    $this->putRow($out, array_map(fn ($c) => is_float($c) ? round($c, 2) : $c, $row['cells']));
                 }
-                fputcsv($out, []);
+                $this->putRow($out, []);
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * One CSV row. Names and descriptions can come from customers, so text that
+     * Excel would run as a formula gets a leading apostrophe; numbers don't.
+     */
+    protected function putRow($out, array $cells): void
+    {
+        fputcsv($out, array_map(
+            fn ($c) => is_string($c) && ! is_numeric($c) && preg_match('/^[=+\-@\t\r]/', $c) ? "'" . $c : $c,
+            $cells
+        ));
     }
 
     /** The whole day in one sheet: summary, each account, then every line in and out. */
@@ -121,7 +133,7 @@ class ReportController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
             foreach ($lines as $l) {
-                fputcsv($out, $l);
+                $this->putRow($out, $l);
             }
             fclose($out);
         }, 'daily-statement-' . $d['date']->toDateString() . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);

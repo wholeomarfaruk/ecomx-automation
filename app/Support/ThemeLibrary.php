@@ -56,7 +56,8 @@ class ThemeLibrary
         $items = static::all();
 
         foreach ($items as $existing) {
-            if (array_diff_key($existing, ['id' => true]) == $item) {
+            // Compared as JSON, not ==, which would call the texts '10' and '10.0' equal.
+            if (json_encode(array_diff_key($existing, ['id' => true])) === json_encode($item)) {
                 return $existing['id'];
             }
         }

@@ -328,6 +328,7 @@ class PageSectionRegistry
         }
 
         unset($section['removed']);
+        $section['active'] = false;
         $data[$page] = static::renumber([...$sections->where('key', '!==', $key)->all(), $section]);
         static::write($data);
     }
