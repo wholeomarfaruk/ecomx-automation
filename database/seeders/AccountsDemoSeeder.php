@@ -6,7 +6,6 @@ use App\Actions\Accounts\ApplyCustomerCredit;
 use App\Concerns\CreatesMasterProfile;
 use App\Actions\Accounts\DisposeFixedAsset;
 use App\Actions\Accounts\PostCodSettlement;
-use App\Actions\Accounts\PostCurrencyConversion;
 use App\Actions\Accounts\PostCustomerCreditIssue;
 use App\Actions\Accounts\PostCustomerPayment;
 use App\Actions\Accounts\PostFixedAssetPurchase;
@@ -75,7 +74,7 @@ class AccountsDemoSeeder extends Seeder
             $acc('3100'), $acc('1010'), 15000, now()->subDays(20)->toDateString(), 'Personal withdrawal'
         );
 
-        // --- Manual income/expense/transfer/conversion (Case 1.1-1.5) ---
+        // --- Manual income/expense/transfer (Case 1.1-1.4) ---
         app(PostManualTransaction::class)->handle(
             $acc('1010'), $acc('4100'), 8000, now()->subDays(10)->toDateString(), TransactionType::MANUAL_INCOME, 'Old customer settled cash'
         );
@@ -84,9 +83,6 @@ class AccountsDemoSeeder extends Seeder
         );
         app(PostTransferWithFee::class)->handle(
             $acc('1030'), $acc('1020'), 20000, now()->subDays(5)->toDateString(), $acc('5300'), 20, 'bKash to bank transfer'
-        );
-        app(PostCurrencyConversion::class)->handle(
-            $acc('1030'), $acc('1040'), 12200, 12000, now()->subDays(15)->toDateString(), $acc('5320'), 200, 'Bought $100 for Dollar Card'
         );
 
         // --- Customers + sales with COGS + payments (Case 3.1-3.4) ---

@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Account;
 use App\Models\Courier;
-use App\Models\Currency;
 use Illuminate\Database\Seeder;
 
 /**
@@ -18,14 +17,11 @@ class AccountSeeder extends Seeder
 {
     public function run(): void
     {
-        $dollarCurrencyId = Currency::where('code', 'USD')->value('id');
-
         $accounts = [
             // Assets
             ['code' => '1010', 'name' => 'Cash',                       'type' => 'asset',     'subtype' => 'cash'],
             ['code' => '1020', 'name' => 'Bank',                       'type' => 'asset',     'subtype' => 'bank'],
             ['code' => '1030', 'name' => 'Mobile Banking',             'type' => 'asset',     'subtype' => 'mobile_banking'],
-            ['code' => '1040', 'name' => 'Dollar Card',                'type' => 'asset',     'subtype' => 'bank', 'currency_id' => $dollarCurrencyId],
             ['code' => '1045', 'name' => 'Courier Cash',                'type' => 'asset',     'subtype' => 'courier', 'is_control_account' => true],
             ['code' => '1050', 'name' => 'Courier COD Receivable',     'type' => 'asset',     'subtype' => 'receivable', 'is_control_account' => true],
             ['code' => '1060', 'name' => 'Gateway Receivable',         'type' => 'asset',     'subtype' => 'receivable', 'is_control_account' => true],
@@ -88,6 +84,7 @@ class AccountSeeder extends Seeder
             ['code' => '5160', 'name' => 'Repairs & maintenance', 'parent_code' => '5100'],
             ['code' => '5170', 'name' => 'Utilities',          'parent_code' => '5100'],
             ['code' => '5180', 'name' => 'Office & misc',      'parent_code' => '5100'],
+            ['code' => '5190', 'name' => 'Miscellaneous Expense', 'parent_code' => '5100'],
         ];
 
         $codeToId = [];

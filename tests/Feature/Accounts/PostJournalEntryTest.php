@@ -79,9 +79,12 @@ class PostJournalEntryTest extends TestCase
 
     public function test_case_1_5_currency_conversion(): void
     {
+        // Not part of the default chart: a business that needs one adds it.
+        $card = Account::create(['code' => '10201', 'name' => 'Dollar Card', 'type' => 'asset', 'subtype' => 'bank', 'normal_balance' => 'debit', 'parent_id' => $this->account('1020')->id]);
+
         app(PostCurrencyConversion::class)->handle(
             $this->account('1030')->id,
-            $this->account('1040')->id,
+            $card->id,
             12200,
             12000,
             '2026-09-10',
@@ -89,7 +92,7 @@ class PostJournalEntryTest extends TestCase
             200,
         );
 
-        $this->assertSame(12000.0, $this->account('1040')->balance());
+        $this->assertSame(12000.0, $card->balance());
         $this->assertSame(200.0, $this->account('5320')->balance());
         $this->assertSame(-12200.0, $this->account('1030')->balance());
     }

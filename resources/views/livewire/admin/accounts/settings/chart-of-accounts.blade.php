@@ -1,40 +1,63 @@
-<div x-data x-init="$store.pageName = { name: 'Chart of Accounts', slug: 'accounts-chart-of-accounts' }">
+@php $money = fn ($v) => abs($v) < 0.005 ? '—' : ($v < 0 ? '− ' : '') . \App\Support\Bdt::money(abs($v)); @endphp
+<div x-data="{ all: false }" x-init="$store.pageName = { name: 'Chart of Accounts', slug: 'accounts-chart-of-accounts' }">
 
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 class="text-lg font-semibold text-gray-800">Chart of Accounts</h1>
-        <button wire:click="openCreateModal" type="button"
-            class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 transition shadow-sm">
-            + Add Account
-        </button>
+        <div class="flex items-center gap-2">
+            @if ($unused)
+                <button type="button" x-on:click="all = ! all" x-bind:aria-expanded="all" class="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">
+                    <span x-text="all ? 'Hide unused' : 'Show unused ({{ $unused }})'">Show unused ({{ $unused }})</span>
+                </button>
+            @endif
+            <button wire:click="openCreateModal" type="button"
+                class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 transition shadow-sm">
+                + Add Account
+            </button>
+        </div>
     </div>
 
     <div class="space-y-6">
-        @foreach ($accountsByType as $type => $accounts)
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                <div class="px-5 py-3 border-b border-gray-100 bg-gray-50/40">
-                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">{{ ucfirst($type) }}</p>
+        @foreach ($groups as $type => $g)
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden" wire:key="coa-{{ $type }}">
+                <div class="flex items-center justify-between px-5 py-3 border-b border-gray-100">
+                    <span class="text-sm font-semibold text-gray-800">{{ $g['label'] }}</span>
+                    <span class="text-sm font-semibold text-gray-800">{{ $money($g['total']) }}</span>
                 </div>
-                <div class="divide-y divide-gray-100">
-                    @foreach ($accounts as $account)
-                        <div class="px-5 py-3">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm text-gray-800">{{ $account->code }} — {{ $account->name }}</span>
-                                <div class="flex items-center gap-2">
-                                    @if ($account->is_system)
-                                        <span class="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-500">System</span>
-                                    @endif
-                                    <span class="text-sm text-gray-600">{{ number_format($account->balance(), 2) }}</span>
-                                </div>
-                            </div>
-                            @foreach ($account->children as $child)
-                                <div class="flex items-center justify-between pl-6 mt-1">
-                                    <span class="text-sm text-gray-500">{{ $child->code }} — {{ $child->name }}</span>
-                                    <span class="text-sm text-gray-500">{{ number_format($child->balance(), 2) }}</span>
-                                </div>
-                            @endforeach
+                @unless (collect($g['rows'])->contains('used', true))
+                    <p class="px-5 py-3 text-sm text-gray-500" x-show="! all">No entries yet</p>
+                @endunless
+                @foreach ($g['rows'] as $row)
+                    @php
+                        $usedKids = collect($row['children'])->where('used', true)->count();
+                        $allKids = count($row['children']);
+                    @endphp
+                    <div wire:key="coa-row-{{ $row['id'] }}" x-data="{ open: false }" @if (! $row['used']) x-show="all" x-cloak @endif>
+                        <div class="flex items-center justify-between px-5 py-2.5 text-sm">
+                            @if ($allKids)
+                                <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" class="flex items-center gap-2 text-left text-gray-800"
+                                    @if (! $usedKids) x-bind:disabled="! all" @endif>
+                                    {{ $row['name'] }}
+                                    <span class="text-xs text-gray-500" @if (! $usedKids) x-show="all" x-cloak @endif><span x-text="all ? {{ $allKids }} : {{ $usedKids }}">{{ $usedKids }}</span> <span x-text="open ? '−' : '+'">+</span></span>
+                                </button>
+                            @else
+                                <span class="text-gray-800">{{ $row['name'] }}</span>
+                            @endif
+                            <span class="text-gray-600">{{ $money($row['balance']) }}</span>
                         </div>
-                    @endforeach
-                </div>
+                        @if ($allKids)
+                            <div x-show="open" x-cloak class="pb-2">
+                                @if (abs($row['own']) >= 0.005)
+                                    <div class="flex items-center justify-between px-5 py-1 text-sm text-gray-500"><span class="pl-6">General</span><span>{{ $money($row['own']) }}</span></div>
+                                @endif
+                                @foreach ($row['children'] as $child)
+                                    <div wire:key="coa-row-{{ $child['id'] }}" @if (! $child['used']) x-show="all" x-cloak @endif>
+                                        <div class="flex items-center justify-between px-5 py-1 text-sm text-gray-500"><span class="pl-6">{{ $child['name'] }}</span><span>{{ $money($child['balance']) }}</span></div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endforeach
     </div>
@@ -50,11 +73,15 @@
                         @error('newName') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-sm text-gray-600 mb-1">Parent (defines type)</label>
+                        <label class="block text-sm text-gray-600 mb-1">Under</label>
                         <select wire:model="newParentId" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300">
-                            <option value="">Select parent account</option>
-                            @foreach ($allAccounts as $acc)
-                                <option value="{{ $acc->id }}">{{ $acc->code }} — {{ $acc->name }}</option>
+                            <option value="">Select an account</option>
+                            @foreach ($groups as $g)
+                                <optgroup label="{{ $g['label'] }}">
+                                    @foreach ($g['rows'] as $row)
+                                        <option value="{{ $row['id'] }}">{{ $row['name'] }}</option>
+                                    @endforeach
+                                </optgroup>
                             @endforeach
                         </select>
                         @error('newParentId') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
