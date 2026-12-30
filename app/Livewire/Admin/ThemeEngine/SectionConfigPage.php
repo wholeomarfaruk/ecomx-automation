@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\ThemeEngine;
 use App\Livewire\Traits\WithMediaPicker;
 use App\Models\Category;
 use App\Support\EcomxFashion\ThemeRegistry;
+use App\Support\SectionKey;
 use Livewire\Component;
 
 /**
@@ -33,6 +34,11 @@ class SectionConfigPage extends Component
     protected static function pageRegistry(): string
     {
         return 'App\\Support\\' . static::themeNamespace() . '\\PageRegistry';
+    }
+
+    protected static function pageSectionRegistry(): string
+    {
+        return 'App\\Support\\' . static::themeNamespace() . '\\PageSectionRegistry';
     }
 
     protected static function pageSectionConfigRegistry(): string
@@ -69,7 +75,11 @@ class SectionConfigPage extends Component
         $pageRegistry = static::pageRegistry();
 
         abort_unless($pageRegistry::exists($page), 404);
-        abort_unless(in_array($section, $pageRegistry::sectionKeysForPage($page), true), 404);
+        abort_unless(
+            in_array($section, $pageRegistry::sectionKeysForPage($page), true)
+            || static::pageSectionRegistry()::has($page, $section),
+            404
+        );
 
         $this->page = $page;
         $this->section = $section;
@@ -95,6 +105,14 @@ class SectionConfigPage extends Component
             ->get(['id', 'name'])
             ->map(fn (Category $c) => ['id' => $c->id, 'name' => $c->name])
             ->toArray();
+    }
+
+    /** The admin's name for this section, else its default label. */
+    public function label(): string
+    {
+        $saved = collect(static::pageSectionRegistry()::forPage($this->page))->firstWhere('key', $this->section);
+
+        return ($saved['name'] ?? '') ?: SectionKey::label($this->section);
     }
 
     public function fields(): array

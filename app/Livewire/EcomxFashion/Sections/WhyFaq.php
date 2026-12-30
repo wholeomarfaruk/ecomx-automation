@@ -5,6 +5,7 @@ namespace App\Livewire\EcomxFashion\Sections;
 use App\Support\EcomxFashion\Catalog;
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Lazy]
@@ -23,9 +24,15 @@ class WhyFaq extends Component
     /** The page it's on — its content is edited per page, falling back to the home page's. */
     public string $page = 'home';
 
-    public function mount(): void
+    /** Which copy of this section it is ('why-faq', 'why-faq--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'why-faq';
+
+    public function mount(string $sectionKey = 'why-faq'): void
     {
-        $config = PageSectionConfigRegistry::find($this->page, 'why-faq')
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find($this->page, $sectionKey)
             ?? PageSectionConfigRegistry::find('home', 'why-faq');
         $this->kicker = $config['kicker'] ?? '' ?: static::DEFAULT_KICKER;
         $this->heading = $config['heading'] ?? '' ?: static::DEFAULT_HEADING;

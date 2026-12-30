@@ -1,4 +1,4 @@
-<div x-data x-init="$store.pageName = { name: 'Configure — {{ ucwords(str_replace('-', ' ', $section)) }}', slug: 'frontend' }">
+<div x-data x-init="$store.pageName = { name: @js('Configure — ' . $this->label()), slug: 'frontend' }">
 
     {{-- Header --}}
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -10,7 +10,7 @@
                 </svg>
             </a>
             <div>
-                <h1 class="text-lg font-semibold text-gray-900">{{ ucwords(str_replace('-', ' ', $section)) }}</h1>
+                <h1 class="text-lg font-semibold text-gray-900">{{ $this->label() }}</h1>
                 <p class="text-xs text-gray-400">{{ ucfirst($page) }} page section</p>
             </div>
         </div>

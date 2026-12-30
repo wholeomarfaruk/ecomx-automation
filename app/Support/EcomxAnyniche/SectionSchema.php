@@ -2,6 +2,8 @@
 
 namespace App\Support\EcomxAnyniche;
 
+use App\Support\SectionKey;
+
 /**
  * Declares editable field schemas per section key, consumed by the admin
  * SectionConfigPage (/admin/frontend/{page}/{section}/edit) to render a
@@ -49,6 +51,8 @@ class SectionSchema
     /** Field definitions for a section key, or [] if nothing is configurable yet. */
     public static function fieldsFor(string $section): array
     {
+        $section = SectionKey::type($section); // copies share their type's fields
+
         return match (true) {
             $section === 'trust' => [
                 ['key' => 'items', 'label' => 'Trust Badges', 'type' => 'icon_list'],

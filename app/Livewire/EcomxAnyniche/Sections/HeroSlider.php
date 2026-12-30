@@ -4,6 +4,7 @@ namespace App\Livewire\EcomxAnyniche\Sections;
 
 use App\Support\EcomxAnyniche\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -22,9 +23,15 @@ class HeroSlider extends Component
 
     public array $sideBanners = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('hero-slider', 'hero-slider--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'hero-slider';
+
+    public function mount(string $sectionKey = 'hero-slider'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'hero-slider');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
 
         $this->slides = ! empty($config['slides'])
             ? $this->mapMedia($config['slides'])

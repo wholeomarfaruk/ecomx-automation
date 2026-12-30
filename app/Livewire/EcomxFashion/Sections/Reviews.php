@@ -6,6 +6,7 @@ use App\Models\ProductReview;
 use App\Support\EcomxFashion\Catalog;
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Lazy]
@@ -21,9 +22,15 @@ class Reviews extends Component
     public string $linkLabel = self::DEFAULT_LINK_LABEL;
     public string $kicker = self::DEFAULT_KICKER;
 
-    public function mount(): void
+    /** Which copy of this section it is ('reviews', 'reviews--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'reviews';
+
+    public function mount(string $sectionKey = 'reviews'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'reviews');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $this->heading = $config['heading'] ?? '' ?: static::DEFAULT_HEADING;
         $this->linkLabel = $config['linkLabel'] ?? '' ?: static::DEFAULT_LINK_LABEL;
 

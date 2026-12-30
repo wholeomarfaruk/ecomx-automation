@@ -5,6 +5,7 @@ namespace App\Livewire\EcomxAnyniche\Sections;
 use App\Models\Category;
 use App\Support\EcomxAnyniche\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -19,9 +20,15 @@ class DiscoverChips extends Component
 
     public array $chips = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('discover-chips', 'discover-chips--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'discover-chips';
+
+    public function mount(string $sectionKey = 'discover-chips'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'discover-chips');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $categoryIds = $config['categoryIds'] ?? [];
 
         if (empty($categoryIds)) {

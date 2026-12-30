@@ -4,6 +4,7 @@ namespace App\Livewire\EcomxAnyniche\Sections;
 
 use App\Support\EcomxAnyniche\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -15,9 +16,15 @@ class PromosGrid extends Component
 {
     public array $promos = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('promos-grid', 'promos-grid--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'promos-grid';
+
+    public function mount(string $sectionKey = 'promos-grid'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'promos-grid');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
 
         $this->promos = array_map(fn (array $item) => [
             'image' => $item['url'] ?? '',

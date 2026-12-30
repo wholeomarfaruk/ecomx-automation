@@ -3,6 +3,7 @@
 namespace App\Livewire\EcomxFashion\Sections;
 
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /** Eager (not #[Lazy]) — sits directly under Hero, so it should appear immediately too, not pop in after. */
@@ -17,9 +18,15 @@ class Marquee extends Component
 
     public array $items = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('marquee', 'marquee--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'marquee';
+
+    public function mount(string $sectionKey = 'marquee'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'marquee');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
 
         $this->items = ! empty($config['items'])
             ? array_values(array_filter(array_column($config['items'], 'text')))

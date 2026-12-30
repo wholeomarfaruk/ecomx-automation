@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Support\EcomxFashion\Catalog;
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -30,9 +31,15 @@ class ProductGrid extends Component
     public string $buttonLabel = self::DEFAULT_BUTTON_LABEL;
     public array $products = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('product-grid', 'product-grid--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'product-grid';
+
+    public function mount(string $sectionKey = 'product-grid'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'product-grid');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $this->kicker = $config['kicker'] ?? '' ?: static::DEFAULT_KICKER;
         $this->heading = $config['heading'] ?? '' ?: static::DEFAULT_HEADING;
         $this->buttonLabel = $config['buttonLabel'] ?? '' ?: static::DEFAULT_BUTTON_LABEL;

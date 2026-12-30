@@ -3,6 +3,7 @@
 namespace App\Livewire\EcomxAnyniche\Sections;
 
 use App\Support\EcomxAnyniche\PageSectionConfigRegistry;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /** Eager (not #[Lazy]) — small, text-only trust badges near the top of the page. */
@@ -20,9 +21,15 @@ class Trust extends Component
 
     public array $items = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('trust', 'trust--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'trust';
+
+    public function mount(string $sectionKey = 'trust'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'trust');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
 
         $this->items = ! empty($config['items'])
             ? array_values(array_filter(

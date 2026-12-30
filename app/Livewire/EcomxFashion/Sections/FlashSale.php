@@ -8,6 +8,7 @@ use App\Support\EcomxFashion\Catalog;
 use App\Support\EcomxFashion\FlashSaleSchedule;
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Lazy]
@@ -24,13 +25,19 @@ class FlashSale extends Component
     public string $heading = self::DEFAULT_HEADING;
     public string $buttonLabel = self::DEFAULT_BUTTON_LABEL;
 
-    public function mount(): void
+    /** Which copy of this section it is ('flash-sale', 'flash-sale--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'flash-sale';
+
+    public function mount(string $sectionKey = 'flash-sale'): void
     {
-        if (FlashSaleSchedule::current() === null) {
+        $this->sectionKey = $sectionKey;
+
+        if (FlashSaleSchedule::current($sectionKey) === null) {
             return; // not started yet or already over — render() outputs an empty shell
         }
 
-        $config = PageSectionConfigRegistry::find('home', 'flash-sale');
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $this->badge = $config['badge'] ?? '' ?: static::DEFAULT_BADGE;
         $this->heading = $config['heading'] ?? '' ?: static::DEFAULT_HEADING;
         $this->buttonLabel = $config['buttonLabel'] ?? '' ?: static::DEFAULT_BUTTON_LABEL;
@@ -77,9 +84,10 @@ class FlashSale extends Component
         ];
     }
 
-    public function placeholder()
+    /** @param array $params Props passed to @livewire(...) — mount() hasn't run yet at placeholder time. */
+    public function placeholder(array $params = [])
     {
-        return FlashSaleSchedule::current() === null
+        return FlashSaleSchedule::current($params['sectionKey'] ?? 'flash-sale') === null
             ? '<section hidden></section>'
             : view('ecomx-fashion.livewire.sections.skeletons.flash-sale');
     }
@@ -87,7 +95,7 @@ class FlashSale extends Component
     public function render()
     {
         return view('ecomx-fashion.livewire.sections.flash-sale', [
-            'timer' => $this->flashSale === [] ? null : FlashSaleSchedule::current(),
+            'timer' => $this->flashSale === [] ? null : FlashSaleSchedule::current($this->sectionKey),
         ]);
     }
 }

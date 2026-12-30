@@ -12,7 +12,7 @@
     {{-- the visitor scrolls down, instead of blank-then-skeleton-then-content. --}}
     @foreach($sections as $section)
         @livewire(
-            config(\App\Support\EcomxFashion\ActiveTheme::slug() . ".sections.$section"),
+            $this->sectionTag($section),
             $this->sectionParams($section, 'home'),
             key('home-' . $section)
         )

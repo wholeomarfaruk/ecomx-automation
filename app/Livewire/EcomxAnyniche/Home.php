@@ -4,6 +4,7 @@ namespace App\Livewire\EcomxAnyniche;
 
 use App\Support\EcomxAnyniche\ActiveTheme;
 use App\Support\EcomxAnyniche\PageSectionRegistry;
+use App\Support\SectionKey;
 use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Lazy;
 use Livewire\Mechanisms\ComponentRegistry;
@@ -30,7 +31,7 @@ class Home extends Component
         return array_values(array_filter(
             PageSectionRegistry::activeKeysForPage('home'),
             function (string $key) use ($tags) {
-                $tag = $tags[$key] ?? null;
+                $tag = $tags[SectionKey::type($key)] ?? null;
 
                 if ($tag === null) {
                     return false;
@@ -49,30 +50,38 @@ class Home extends Component
         ));
     }
 
-    /**
-     * Whether the given section key's Livewire component is #[Lazy] — if so,
-     * the home view passes it `lazy: 'on-load'` so it starts fetching as
-     * soon as it mounts (right after the initial page load) instead of
-     * waiting for the visitor to scroll it into view. Below-fold sections
-     * then finish loading in the background while the visitor is still
-     * reading the top of the page, so scrolling down finds them already
-     * rendered instead of popping in skeleton-then-content.
-     */
-    public function sectionIsLazy(string $key): bool
+    /** The Livewire tag a section renders with; copies share their type's. */
+    public function sectionTag(string $key): ?string
     {
-        $tag = config(ActiveTheme::slug() . '.sections', [])[$key] ?? null;
+        return config(ActiveTheme::slug() . '.sections', [])[SectionKey::type($key)] ?? null;
+    }
+
+    /**
+     * Mount parameters for a section: `lazy: 'on-load'` for a #[Lazy]
+     * component, so it starts fetching as soon as it mounts (right after the
+     * initial page load) instead of waiting for the visitor to scroll it into
+     * view — below-fold sections then finish loading in the background instead
+     * of popping in skeleton-then-content. Plus `sectionKey` for one that can
+     * be on the page more than once.
+     */
+    public function sectionParams(string $key): array
+    {
+        $tag = $this->sectionTag($key);
 
         if ($tag === null) {
-            return false;
+            return [];
         }
 
         try {
-            $class = app(ComponentRegistry::class)->getClass($tag);
+            $class = new \ReflectionClass(app(ComponentRegistry::class)->getClass($tag));
         } catch (\Throwable $e) {
-            return false;
+            return [];
         }
 
-        return (new \ReflectionClass($class))->getAttributes(Lazy::class) !== [];
+        return array_filter([
+            'lazy' => $class->getAttributes(Lazy::class) !== [] ? 'on-load' : null,
+            'sectionKey' => $class->hasProperty('sectionKey') ? $key : null,
+        ]);
     }
 
     public function render()

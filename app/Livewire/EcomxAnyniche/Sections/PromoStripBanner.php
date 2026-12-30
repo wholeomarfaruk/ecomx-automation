@@ -4,6 +4,7 @@ namespace App\Livewire\EcomxAnyniche\Sections;
 
 use App\Support\EcomxAnyniche\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -18,9 +19,15 @@ class PromoStripBanner extends Component
 
     public string $link = '';
 
-    public function mount(): void
+    /** Which copy of this section it is ('promo-strip-banner', 'promo-strip-banner--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'promo-strip-banner';
+
+    public function mount(string $sectionKey = 'promo-strip-banner'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'promo-strip-banner');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $banner = $config['banner'][0] ?? null;
 
         $this->image = $banner['url'] ?? null;

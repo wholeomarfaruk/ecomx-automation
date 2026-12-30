@@ -2,6 +2,8 @@
 
 namespace App\Support\EcomxAnyniche;
 
+use App\Support\SectionKey;
+
 /**
  * File-backed (no DB) registry of per-page section active/order state.
  * Storage: storage/app/private/themes/{active theme}/page-sections.json — see
@@ -107,7 +109,7 @@ class PageSectionRegistry
 
         // Config is the schema: hide saved sections no longer declared for this page.
         $configuredKeys = PageRegistry::sectionKeysForPage($page);
-        $sections = array_values(array_filter($sections, fn ($s) => in_array($s['key'], $configuredKeys, true)));
+        $sections = array_values(array_filter($sections, fn ($s) => in_array(SectionKey::type($s['key']), $configuredKeys, true)));
 
         usort($sections, fn ($a, $b) => ($a['order'] ?? 0) <=> ($b['order'] ?? 0));
 
@@ -158,7 +160,7 @@ class PageSectionRegistry
             // and append config sections it's missing (active, at the end) —
             // never touch the remaining toggles/order.
             $configuredKeys = PageRegistry::sectionKeysForPage($page);
-            $kept = array_values(array_filter($data[$page], fn ($s) => in_array($s['key'], $configuredKeys, true)));
+            $kept = array_values(array_filter($data[$page], fn ($s) => in_array(SectionKey::type($s['key']), $configuredKeys, true)));
             $missingKeys = array_values(array_diff($configuredKeys, array_column($kept, 'key')));
 
             if ($missingKeys === [] && count($kept) === count($data[$page])) {
@@ -212,5 +214,113 @@ class PageSectionRegistry
 
         $data[$page] = $sections;
         static::write($data);
+    }
+
+    /** Whether a section (original or added copy) is on the page. */
+    public static function has(string $page, string $key): bool
+    {
+        return in_array($key, array_column(static::forPage($page), 'key'), true);
+    }
+
+    /**
+     * Section types that can be added to a page: its config sections, one per
+     * component (category-row-1..5 are the same component, so listed once).
+     *
+     * @return string[]
+     */
+    public static function library(string $page): array
+    {
+        $tags = config(ActiveTheme::slug() . '.sections', []);
+
+        return collect(PageRegistry::sectionKeysForPage($page))
+            ->filter(fn (string $key) => isset($tags[$key]))
+            ->unique(fn (string $key) => $tags[$key])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Adds another copy of a section type, switched off so it can be edited
+     * before visitors see it — right after $after, else at the end.
+     *
+     * @return string The new section's key.
+     */
+    public static function add(string $page, string $type, ?string $after = null, ?string $name = null): string
+    {
+        $data = static::read();
+        $sections = $data[$page] ?? static::defaultsFromConfig($page);
+        usort($sections, fn ($a, $b) => ($a['order'] ?? 0) <=> ($b['order'] ?? 0));
+
+        $keys = array_column($sections, 'key');
+        $n = 2;
+        while (in_array("{$type}--{$n}", $keys, true) || PageSectionConfigRegistry::find($page, "{$type}--{$n}") !== null) {
+            $n++;
+        }
+        $new = array_filter(['key' => "{$type}--{$n}", 'active' => false, 'name' => $name], fn ($v) => $v !== null);
+
+        $position = $after !== null ? array_search($after, $keys, true) : false;
+        array_splice($sections, $position === false ? count($sections) : $position + 1, 0, [$new]);
+
+        $data[$page] = static::renumber($sections);
+        static::write($data);
+
+        return $new['key'];
+    }
+
+    /** Copies a section with its saved content; returns the copy's key. */
+    public static function duplicate(string $page, string $key): string
+    {
+        $original = collect(static::forPage($page))->firstWhere('key', $key);
+        $name = filled($original['name'] ?? null) ? $original['name'] . ' (copy)' : null;
+        $copy = static::add($page, SectionKey::type($key), $key, $name);
+
+        if (($config = PageSectionConfigRegistry::find($page, $key)) !== null) {
+            PageSectionConfigRegistry::save($page, $copy, $config);
+        }
+
+        return $copy;
+    }
+
+    /** Removes an added copy and its content. Originals can only be switched off. */
+    public static function remove(string $page, string $key): void
+    {
+        if (! SectionKey::isCopy($key) || ! static::has($page, $key)) {
+            return;
+        }
+
+        $data = static::read();
+        $data[$page] = static::renumber(array_filter($data[$page] ?? [], fn ($s) => $s['key'] !== $key));
+        static::write($data);
+
+        PageSectionConfigRegistry::delete($page, $key);
+    }
+
+    /** The admin's own name for a section; empty goes back to the default label. */
+    public static function rename(string $page, string $key, string $name): void
+    {
+        $data = static::read();
+        $data[$page] = $data[$page] ?? static::defaultsFromConfig($page);
+
+        foreach ($data[$page] as &$section) {
+            if ($section['key'] === $key) {
+                $section['name'] = $name;
+            }
+        }
+        unset($section);
+
+        static::write($data);
+    }
+
+    /** Orders follow list position. */
+    protected static function renumber(array $sections): array
+    {
+        $sections = array_values($sections);
+
+        foreach ($sections as $i => &$section) {
+            $section['order'] = $i;
+        }
+        unset($section);
+
+        return $sections;
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Support\EcomxFashion\Catalog;
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Lazy]
@@ -16,9 +17,15 @@ class ShopByStyle extends Component
 
     public array $styles = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('shop-by-style', 'shop-by-style--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'shop-by-style';
+
+    public function mount(string $sectionKey = 'shop-by-style'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'shop-by-style');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $categoryIds = $config['categoryIds'] ?? [];
 
         $this->styles = ! empty($categoryIds)

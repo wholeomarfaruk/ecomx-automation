@@ -3,6 +3,8 @@
 namespace App\Livewire\Admin\ThemeEngine;
 
 use App\Support\EcomxFashion\ThemeRegistry;
+use App\Support\SectionKey;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -13,6 +15,10 @@ use Livewire\Component;
  */
 class PageSectionManager extends Component
 {
+    /** Pages where sections can be added, duplicated and removed. */
+    protected const EXTENDABLE = ['home'];
+
+    #[Locked]
     public string $page = 'home';
     public string $activeTab = 'sections';
 
@@ -91,7 +97,7 @@ class PageSectionManager extends Component
 
         $this->dispatch('toast', [
             'type' => 'success',
-            'message' => $key . ' is now ' . ($value ? 'active' : 'inactive') . '.',
+            'message' => SectionKey::label($key) . ' is now ' . ($value ? 'active' : 'inactive') . '.',
         ]);
     }
 
@@ -104,6 +110,51 @@ class PageSectionManager extends Component
             'type' => 'success',
             'message' => 'Section order updated.',
         ]);
+    }
+
+    protected function canExtend(): bool
+    {
+        return in_array($this->page, static::EXTENDABLE, true);
+    }
+
+    /** Add a new, empty section of a library type and open its editor. */
+    public function addSection(string $type): void
+    {
+        $registry = static::pageSectionRegistry();
+        abort_unless($this->canExtend() && in_array($type, $registry::library($this->page), true), 404);
+
+        $key = $registry::add($this->page, $type);
+
+        $this->redirect(route('admin.frontend.section.edit', ['page' => $this->page, 'section' => $key]), navigate: true);
+    }
+
+    public function duplicateSection(string $key): void
+    {
+        $registry = static::pageSectionRegistry();
+        abort_unless($this->canExtend() && $registry::has($this->page, $key), 404);
+
+        $registry::duplicate($this->page, $key);
+
+        $this->dispatch('toast', [
+            'type' => 'success',
+            'message' => 'Section duplicated. Edit it, then switch it on.',
+        ]);
+    }
+
+    public function removeSection(string $key): void
+    {
+        abort_unless($this->canExtend() && SectionKey::isCopy($key), 404);
+
+        static::pageSectionRegistry()::remove($this->page, $key);
+
+        $this->dispatch('toast', ['type' => 'success', 'message' => 'Section deleted.']);
+    }
+
+    public function renameSection(string $key, string $name): void
+    {
+        abort_unless($this->canExtend(), 404);
+
+        static::pageSectionRegistry()::rename($this->page, $key, mb_substr(trim($name), 0, 60));
     }
 
     public function render()
@@ -122,6 +173,8 @@ class PageSectionManager extends Component
 
         return view('livewire.admin.theme-engine.page-section-manager', [
             'sections' => $sections,
+            'canExtend' => $this->canExtend(),
+            'library' => $this->canExtend() ? static::pageSectionRegistry()::library($this->page) : [],
             'published' => static::pageSettingsRegistry()::isPublished($this->page),
         ]);
     }

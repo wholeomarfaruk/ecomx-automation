@@ -2,6 +2,8 @@
 
 namespace App\Support\EcomxFashion;
 
+use App\Support\SectionKey;
+
 /**
  * Declares editable field schemas per section key, consumed by the admin
  * SectionConfigPage (/admin/frontend/{page}/{section}/edit) to render a
@@ -48,6 +50,8 @@ class SectionSchema
     /** Field definitions for a section key, or [] if nothing is configurable yet. */
     public static function fieldsFor(string $section): array
     {
+        $section = SectionKey::type($section); // copies share their type's fields
+
         return match ($section) {
             'hero' => [
                 ['key' => 'bigSlides', 'label' => 'Big Slider', 'type' => 'media_list'],

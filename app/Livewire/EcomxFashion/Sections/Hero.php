@@ -3,6 +3,7 @@
 namespace App\Livewire\EcomxFashion\Sections;
 
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -31,9 +32,15 @@ class Hero extends Component
     public array $bigSlides = [];
     public array $sideSlides = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('hero', 'hero--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'hero';
+
+    public function mount(string $sectionKey = 'hero'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'hero');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
 
         $this->bigSlides = ! empty($config['bigSlides'])
             ? array_map(fn ($item) => ['url' => $item['url'], 'link' => $item['link'] ?? ''], $config['bigSlides'])

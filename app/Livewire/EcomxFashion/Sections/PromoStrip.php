@@ -4,6 +4,7 @@ namespace App\Livewire\EcomxFashion\Sections;
 
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Lazy]
@@ -15,9 +16,15 @@ class PromoStrip extends Component
 
     public string $bannerLink;
 
-    public function mount(): void
+    /** Which copy of this section it is ('promo-strip', 'promo-strip--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'promo-strip';
+
+    public function mount(string $sectionKey = 'promo-strip'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'promo-strip');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $banner = $config['banner'][0] ?? null;
 
         $this->bannerUrl = $banner['url'] ?? (config('ecomx-fashion.unsplash') . static::DEFAULT_UNSPLASH_ID . '?q=80&w=1800&auto=format&fit=crop');

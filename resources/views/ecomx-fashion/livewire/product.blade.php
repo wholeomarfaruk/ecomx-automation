@@ -20,7 +20,7 @@
     {{-- + Admin > Page Sections), below the product itself — e.g. the FAQ. --}}
     @foreach($sections as $section)
         @livewire(
-            config(\App\Support\EcomxFashion\ActiveTheme::slug() . ".sections.$section"),
+            $this->sectionTag($section),
             $this->sectionParams($section, 'product'),
             key('product-' . $section)
         )

@@ -85,4 +85,14 @@ class PageSectionConfigRegistry
     {
         static::writeFile(static::path($page, $section), $config);
     }
+
+    /** Forget a removed section's content. */
+    public static function delete(string $page, string $section): void
+    {
+        $path = static::path($page, $section);
+
+        if (file_exists($path)) {
+            unlink($path);
+        }
+    }
 }

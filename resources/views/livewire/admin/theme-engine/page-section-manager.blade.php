@@ -32,7 +32,29 @@
 
         <div class="flex-1 min-w-0">
             {{-- Sections tab --}}
-            <div x-show="tab === 'sections'">
+            <div x-show="tab === 'sections'" x-data="{ library: false }">
+                @if ($canExtend)
+                    <div class="mb-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs text-gray-400">New and duplicated sections start switched off. Edit them, then switch them on.</p>
+                            <button type="button" x-on:click="library = ! library" x-bind:aria-expanded="library"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition">
+                                + Add section
+                            </button>
+                        </div>
+                        <div x-show="library" x-cloak class="mt-3 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
+                            <p class="mb-3 text-sm font-medium text-gray-700">Section library — choose one to add it to this page</p>
+                            <div class="grid grid-cols-2 gap-2 lg:grid-cols-3">
+                                @foreach ($library as $type)
+                                    <button type="button" wire:key="lib-{{ $type }}" wire:click="addSection('{{ $type }}')" wire:loading.attr="disabled"
+                                        class="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
+                                        {{ preg_replace('/ \d+$/', '', \App\Support\SectionKey::label($type)) }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                @endif
                 @if (empty($sections))
                     <x-empty-state title="No sections configured" description="No sections configured for this page yet." />
                 @else
@@ -43,7 +65,7 @@
                                     <th class="w-10"></th>
                                     <th class="px-4 py-2.5 text-left font-medium text-gray-500">Section</th>
                                     <th class="px-4 py-2.5 text-left font-medium text-gray-500">Status</th>
-                                    <th class="px-4 py-2.5 text-left font-medium text-gray-500">Edit</th>
+                                    <th class="px-4 py-2.5 text-left font-medium text-gray-500">Actions</th>
                                 </tr>
                             </thead>
                             {{-- x-init (not a livewire:init script): this page is reached via wire:navigate, where livewire:init has already fired. --}}
@@ -65,7 +87,19 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
                                             </svg>
                                         </td>
-                                        <td class="px-4 py-2.5 text-gray-700">{{ ucwords(str_replace('-', ' ', $section['key'])) }}</td>
+                                        @php $label = ($section['name'] ?? '') ?: \App\Support\SectionKey::label($section['key']); @endphp
+                                        <td class="px-4 py-2.5 text-gray-700" wire:key="name-{{ $section['key'] }}-{{ md5($label) }}">
+                                            @if ($canExtend)
+                                                <div x-data="{ editing: false, name: @js($label), save() { if (! this.editing) return; this.editing = false; if (this.name !== @js($label)) $wire.renameSection(@js($section['key']), this.name) } }">
+                                                    <button type="button" x-show="! editing" x-on:click="editing = true; $nextTick(() => $refs.name.select())" title="Click to rename" class="text-left hover:underline">{{ $label }}</button>
+                                                    <input type="text" x-ref="name" x-show="editing" x-cloak x-model="name" maxlength="60" aria-label="Section name"
+                                                        x-on:keydown.enter.prevent="save()" x-on:keydown.escape="name = @js($label); editing = false" x-on:blur="save()"
+                                                        class="w-full rounded-lg border-gray-300 px-2 py-1 text-sm focus:border-indigo-400 focus:ring-indigo-400">
+                                                </div>
+                                            @else
+                                                {{ $label }}
+                                            @endif
+                                        </td>
                                         <td class="px-4 py-2.5" wire:key="switch-{{ $section['key'] }}-{{ $section['active'] ? '1' : '0' }}">
                                             <label class="inline-flex items-center gap-2 cursor-pointer">
                                                 <input type="checkbox" class="sr-only peer" {{ $section['active'] ? 'checked' : '' }}
@@ -82,6 +116,14 @@
                                                 </svg>
                                                 Edit
                                             </a>
+                                            @if ($canExtend)
+                                                <button type="button" wire:click="duplicateSection('{{ $section['key'] }}')" wire:loading.attr="disabled"
+                                                    class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition">Duplicate</button>
+                                                @if (\App\Support\SectionKey::isCopy($section['key']))
+                                                    <button type="button" wire:click="removeSection('{{ $section['key'] }}')" wire:confirm="Delete this section and its content?"
+                                                        class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition">Delete</button>
+                                                @endif
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach

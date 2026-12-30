@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Support\EcomxFashion\Catalog;
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Lazy]
@@ -22,9 +23,15 @@ class Trending extends Component
     public string $heading = self::DEFAULT_HEADING;
     public array $trending = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('trending', 'trending--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'trending';
+
+    public function mount(string $sectionKey = 'trending'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'trending');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $this->kicker = $config['kicker'] ?? '' ?: static::DEFAULT_KICKER;
         $this->heading = $config['heading'] ?? '' ?: static::DEFAULT_HEADING;
 

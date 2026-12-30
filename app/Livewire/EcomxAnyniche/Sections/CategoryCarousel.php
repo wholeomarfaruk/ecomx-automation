@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Support\EcomxAnyniche\Catalog;
 use App\Support\EcomxAnyniche\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -22,9 +23,15 @@ class CategoryCarousel extends Component
 
     public array $items = [];
 
-    public function mount(): void
+    /** Which copy of this section it is ('category-carousel', 'category-carousel--2', …) — picks its saved content. */
+    #[Locked]
+    public string $sectionKey = 'category-carousel';
+
+    public function mount(string $sectionKey = 'category-carousel'): void
     {
-        $config = PageSectionConfigRegistry::find('home', 'category-carousel');
+        $this->sectionKey = $sectionKey;
+
+        $config = PageSectionConfigRegistry::find('home', $sectionKey);
         $categoryIds = $config['categoryIds'] ?? [];
 
         $this->items = ! empty($categoryIds)

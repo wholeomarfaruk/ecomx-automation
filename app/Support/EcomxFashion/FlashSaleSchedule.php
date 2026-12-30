@@ -22,13 +22,14 @@ class FlashSaleSchedule
     protected const DEFAULT_ANCHOR = '2026-01-01T00:00:00+06:00';
 
     /**
-     * Current window, or null when the sale hasn't started / is over.
+     * Current window of a flash sale section (the product page follows the
+     * original one), or null when the sale hasn't started / is over.
      *
      * @return array{end: int, repeat: int}|null Unix millis; repeat is 0 for a one-time sale.
      */
-    public static function current(): ?array
+    public static function current(string $sectionKey = 'flash-sale'): ?array
     {
-        $config = PageSectionConfigRegistry::find('home', 'flash-sale') ?? [];
+        $config = PageSectionConfigRegistry::find('home', $sectionKey) ?? [];
         $now = now()->getTimestamp();
         $start = static::timestamp($config['startsAt'] ?? null);
 
