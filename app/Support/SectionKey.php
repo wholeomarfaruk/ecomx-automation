@@ -25,4 +25,10 @@ class SectionKey
     {
         return ucwords(str_replace('-', ' ', preg_replace('/--(\d+)$/', ' ($1)', $key)));
     }
+
+    /** Name of a section type in a picker: 'category-row-1' → 'Category Row'. */
+    public static function typeLabel(string $type): string
+    {
+        return preg_replace('/ \d+$/', '', static::label(static::type($type)));
+    }
 }

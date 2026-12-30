@@ -36,19 +36,44 @@
                 @if ($canExtend)
                     <div class="mb-4">
                         <div class="flex flex-wrap items-center justify-between gap-3">
-                            <p class="text-xs text-gray-400">New and duplicated sections start switched off. Edit them, then switch them on.</p>
+                            <p class="text-xs text-gray-400">Added sections start switched off. Edit them, then switch them on.</p>
                             <button type="button" x-on:click="library = ! library" x-bind:aria-expanded="library"
                                 class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition">
-                                + Add section
+                                Section library
                             </button>
                         </div>
                         <div x-show="library" x-cloak class="mt-3 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
-                            <p class="mb-3 text-sm font-medium text-gray-700">Section library — choose one to add it to this page</p>
+                            <p class="mb-2 text-sm font-medium text-gray-700">Saved sections <span class="font-normal text-gray-500">(with their content)</span> · <a href="{{ route('admin.frontend.components') }}" wire:navigate class="text-indigo-600 hover:underline">Manage library</a></p>
+                            @if (empty($removed) && empty($savedSections))
+                                <p class="mb-4 text-xs text-gray-500">Nothing saved yet. Sections you save or remove from the page appear here.</p>
+                            @else
+                                <div class="mb-4 divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
+                                    @foreach ($removed as $item)
+                                        <div wire:key="removed-{{ $item['key'] }}" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm text-gray-700">
+                                            <span>{{ ($item['name'] ?? '') ?: \App\Support\SectionKey::label($item['key']) }} <span class="text-xs text-gray-400">Removed from page</span></span>
+                                            <button type="button" wire:click="restoreSection('{{ $item['key'] }}')" wire:loading.attr="disabled"
+                                                class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition">Add back</button>
+                                        </div>
+                                    @endforeach
+                                    @foreach ($savedSections as $item)
+                                        <div wire:key="saved-{{ $item['id'] }}" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm text-gray-700">
+                                            <span>{{ $item['name'] }} <span class="text-xs text-gray-400">{{ \App\Support\SectionKey::label($item['type']) }}</span></span>
+                                            <span class="inline-flex items-center gap-2">
+                                                <button type="button" wire:click="addFromLibrary('{{ $item['id'] }}')" wire:loading.attr="disabled"
+                                                    class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition">Add to page</button>
+                                                <button type="button" wire:click="deleteFromLibrary('{{ $item['id'] }}')" wire:confirm="Delete this saved section for good? Sections already on the page are not affected."
+                                                    class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition">Delete</button>
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                            <p class="mb-2 text-sm font-medium text-gray-700">New section <span class="font-normal text-gray-500">(empty, opens the editor)</span></p>
                             <div class="grid grid-cols-2 gap-2 lg:grid-cols-3">
                                 @foreach ($library as $type)
                                     <button type="button" wire:key="lib-{{ $type }}" wire:click="addSection('{{ $type }}')" wire:loading.attr="disabled"
                                         class="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
-                                        {{ preg_replace('/ \d+$/', '', \App\Support\SectionKey::label($type)) }}
+                                        {{ \App\Support\SectionKey::typeLabel($type) }}
                                     </button>
                                 @endforeach
                             </div>
@@ -119,10 +144,10 @@
                                             @if ($canExtend)
                                                 <button type="button" wire:click="duplicateSection('{{ $section['key'] }}')" wire:loading.attr="disabled"
                                                     class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition">Duplicate</button>
-                                                @if (\App\Support\SectionKey::isCopy($section['key']))
-                                                    <button type="button" wire:click="removeSection('{{ $section['key'] }}')" wire:confirm="Delete this section and its content?"
-                                                        class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition">Delete</button>
-                                                @endif
+                                                <button type="button" wire:click="saveToLibrary('{{ $section['key'] }}')" wire:loading.attr="disabled"
+                                                    class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition">Save to library</button>
+                                                <button type="button" wire:click="removeSection('{{ $section['key'] }}')" wire:confirm="Remove this section from the page? It stays in the section library."
+                                                    class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition">Remove</button>
                                             @endif
                                         </td>
                                     </tr>

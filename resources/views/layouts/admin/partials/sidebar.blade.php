@@ -241,7 +241,7 @@
                         @if ($canSee('frontend_component.manage'))
                         <a href="{{ route('admin.frontend.components') }}"
                             class="block hover:text-gray-200 cursor-pointer {{ Route::currentRouteName() === 'admin.frontend.components' ? 'text-gray-200' : '' }}">
-                            Components
+                            Library
                         </a>
                         @endif
                     </div>

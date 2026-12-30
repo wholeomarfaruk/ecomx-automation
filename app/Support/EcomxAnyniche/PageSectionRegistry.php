@@ -108,8 +108,9 @@ class PageSectionRegistry
         }
 
         // Config is the schema: hide saved sections no longer declared for this page.
+        // Also hide originals the admin removed (see remove()).
         $configuredKeys = PageRegistry::sectionKeysForPage($page);
-        $sections = array_values(array_filter($sections, fn ($s) => in_array(SectionKey::type($s['key']), $configuredKeys, true)));
+        $sections = array_values(array_filter($sections, fn ($s) => empty($s['removed']) && in_array(SectionKey::type($s['key']), $configuredKeys, true)));
 
         usort($sections, fn ($a, $b) => ($a['order'] ?? 0) <=> ($b['order'] ?? 0));
 
@@ -245,7 +246,7 @@ class PageSectionRegistry
      *
      * @return string The new section's key.
      */
-    public static function add(string $page, string $type, ?string $after = null, ?string $name = null): string
+    public static function add(string $page, string $type, ?string $after = null, ?string $name = null, ?array $config = null): string
     {
         $data = static::read();
         $sections = $data[$page] ?? static::defaultsFromConfig($page);
@@ -264,6 +265,10 @@ class PageSectionRegistry
         $data[$page] = static::renumber($sections);
         static::write($data);
 
+        if ($config !== null) {
+            PageSectionConfigRegistry::save($page, $new['key'], $config);
+        }
+
         return $new['key'];
     }
 
@@ -272,27 +277,59 @@ class PageSectionRegistry
     {
         $original = collect(static::forPage($page))->firstWhere('key', $key);
         $name = filled($original['name'] ?? null) ? $original['name'] . ' (copy)' : null;
-        $copy = static::add($page, SectionKey::type($key), $key, $name);
 
-        if (($config = PageSectionConfigRegistry::find($page, $key)) !== null) {
-            PageSectionConfigRegistry::save($page, $copy, $config);
-        }
-
-        return $copy;
+        return static::add($page, SectionKey::type($key), $key, $name, PageSectionConfigRegistry::find($page, $key));
     }
 
-    /** Removes an added copy and its content. Originals can only be switched off. */
+    /**
+     * Takes a section off the page. An added copy goes with its content; an
+     * original is only marked removed, keeping its content for restore() and
+     * for pages that read it (the product page follows home's flash sale).
+     */
     public static function remove(string $page, string $key): void
     {
-        if (! SectionKey::isCopy($key) || ! static::has($page, $key)) {
+        $data = static::read();
+        $sections = $data[$page] ?? static::defaultsFromConfig($page);
+
+        if (SectionKey::isCopy($key)) {
+            $sections = array_filter($sections, fn ($s) => $s['key'] !== $key);
+        } else {
+            $sections = array_map(fn ($s) => $s['key'] === $key ? ['active' => false, 'removed' => true] + $s : $s, $sections);
+        }
+
+        $data[$page] = static::renumber($sections);
+        static::write($data);
+
+        if (SectionKey::isCopy($key)) {
+            PageSectionConfigRegistry::delete($page, $key);
+        }
+    }
+
+    /** Originals the admin removed from a page, as saved. */
+    public static function removed(string $page): array
+    {
+        $configuredKeys = PageRegistry::sectionKeysForPage($page);
+
+        return array_values(array_filter(
+            static::read()[$page] ?? [],
+            fn ($s) => ! empty($s['removed']) && in_array($s['key'], $configuredKeys, true)
+        ));
+    }
+
+    /** Puts a removed original back at the end of the page, switched off. */
+    public static function restore(string $page, string $key): void
+    {
+        $data = static::read();
+        $sections = collect($data[$page] ?? [])->sortBy('order');
+        $section = $sections->firstWhere('key', $key);
+
+        if ($section === null || empty($section['removed'])) {
             return;
         }
 
-        $data = static::read();
-        $data[$page] = static::renumber(array_filter($data[$page] ?? [], fn ($s) => $s['key'] !== $key));
+        unset($section['removed']);
+        $data[$page] = static::renumber([...$sections->where('key', '!==', $key)->all(), $section]);
         static::write($data);
-
-        PageSectionConfigRegistry::delete($page, $key);
     }
 
     /** The admin's own name for a section; empty goes back to the default label. */

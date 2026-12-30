@@ -3,7 +3,7 @@
     {{-- Header --}}
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div class="flex items-center gap-3">
-            <a href="{{ route('admin.frontend.menu.show', $page) }}" wire:navigate
+            <a href="{{ $this->backUrl() }}" wire:navigate
                 class="w-9 h-9 flex items-center justify-center rounded-lg border border-gray-200 text-gray-400 hover:bg-gray-50 hover:text-gray-600 transition">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/>
@@ -11,11 +11,11 @@
             </a>
             <div>
                 <h1 class="text-lg font-semibold text-gray-900">{{ $this->label() }}</h1>
-                <p class="text-xs text-gray-400">{{ ucfirst($page) }} page section</p>
+                <p class="text-xs text-gray-400">{{ $libraryId ? 'Library section' : ucfirst($page) . ' page section' }}</p>
             </div>
         </div>
         <div class="flex items-center gap-2">
-            <a href="{{ route('admin.frontend.menu.show', $page) }}" wire:navigate
+            <a href="{{ $this->backUrl() }}" wire:navigate
                 class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition">
                 Cancel
             </a>
@@ -26,7 +26,7 @@
                 </button>
                 <button type="button" wire:click="saveAndExit"
                     class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition">
-                    Save &amp; Back to Page
+                    Save &amp; Back to {{ $libraryId ? 'Library' : 'Page' }}
                 </button>
             @endif
         </div>

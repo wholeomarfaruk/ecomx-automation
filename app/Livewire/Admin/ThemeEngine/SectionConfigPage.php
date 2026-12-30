@@ -6,6 +6,8 @@ use App\Livewire\Traits\WithMediaPicker;
 use App\Models\Category;
 use App\Support\EcomxFashion\ThemeRegistry;
 use App\Support\SectionKey;
+use App\Support\ThemeLibrary;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -54,6 +56,10 @@ class SectionConfigPage extends Component
     public string $page = '';
     public string $section = '';
 
+    /** Set when editing a library item (/admin/frontend/library/{id}/edit) instead of a section on a page. */
+    #[Locked]
+    public ?string $libraryId = null;
+
     /** @var array<string, mixed> field key => value (shape depends on field type) */
     public array $values = [];
 
@@ -72,6 +78,18 @@ class SectionConfigPage extends Component
 
     public function mount(string $page, string $section): void
     {
+        if ($page === 'library') {
+            $item = ThemeLibrary::find($section);
+            abort_unless($item !== null && $item['kind'] === ThemeLibrary::SECTION, 404);
+
+            $this->page = $page;
+            $this->libraryId = $section;
+            $this->section = $item['type'];
+            $this->fillValues($item['config']);
+
+            return;
+        }
+
         $pageRegistry = static::pageRegistry();
 
         abort_unless($pageRegistry::exists($page), 404);
@@ -84,8 +102,12 @@ class SectionConfigPage extends Component
         $this->page = $page;
         $this->section = $section;
 
-        $saved = static::pageSectionConfigRegistry()::find($page, $section);
-        $defaults = static::sectionSchema()::defaultsFor($section);
+        $this->fillValues(static::pageSectionConfigRegistry()::find($page, $section));
+    }
+
+    protected function fillValues(?array $saved): void
+    {
+        $defaults = static::sectionSchema()::defaultsFor($this->section);
         $this->values = array_merge($defaults, $saved ?? []);
 
         if ($this->needsCategories()) {
@@ -110,6 +132,10 @@ class SectionConfigPage extends Component
     /** The admin's name for this section, else its default label. */
     public function label(): string
     {
+        if ($this->libraryId !== null) {
+            return ThemeLibrary::find($this->libraryId)['name'] ?? SectionKey::label($this->section);
+        }
+
         $saved = collect(static::pageSectionRegistry()::forPage($this->page))->firstWhere('key', $this->section);
 
         return ($saved['name'] ?? '') ?: SectionKey::label($this->section);
@@ -354,7 +380,11 @@ class SectionConfigPage extends Component
     {
         $this->validateFields();
 
-        static::pageSectionConfigRegistry()::save($this->page, $this->section, $this->values);
+        if ($this->libraryId !== null) {
+            ThemeLibrary::update($this->libraryId, ['config' => $this->values]);
+        } else {
+            static::pageSectionConfigRegistry()::save($this->page, $this->section, $this->values);
+        }
 
         $this->dispatch('toast', [
             'type' => 'success',
@@ -362,11 +392,19 @@ class SectionConfigPage extends Component
         ]);
     }
 
+    /** Where Cancel / Back go: the page the section is on, or the library. */
+    public function backUrl(): string
+    {
+        return $this->libraryId !== null
+            ? route('admin.frontend.components')
+            : route('admin.frontend.menu.show', $this->page);
+    }
+
     public function saveAndExit(): void
     {
         $this->save();
 
-        $this->redirect(route('admin.frontend.menu.show', $this->page), navigate: true);
+        $this->redirect($this->backUrl(), navigate: true);
     }
 
     public function render()

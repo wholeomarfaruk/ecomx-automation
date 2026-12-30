@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\ThemeEngine;
 
 use App\Support\EcomxFashion\ThemeRegistry;
 use App\Support\SectionKey;
+use App\Support\ThemeLibrary;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -45,6 +46,11 @@ class PageSectionManager extends Component
     protected static function pageSectionRegistry(): string
     {
         return 'App\\Support\\' . static::themeNamespace() . '\\PageSectionRegistry';
+    }
+
+    protected static function pageSectionConfigRegistry(): string
+    {
+        return 'App\\Support\\' . static::themeNamespace() . '\\PageSectionConfigRegistry';
     }
 
     protected static function pageSettingsRegistry(): string
@@ -141,13 +147,68 @@ class PageSectionManager extends Component
         ]);
     }
 
+    /** Keep a copy of a section in the library, to place again later. */
+    public function saveToLibrary(string $key): void
+    {
+        $this->keep($key);
+
+        $this->dispatch('toast', ['type' => 'success', 'message' => 'Saved to the section library.']);
+    }
+
+    /** Take a section off the page; it stays available in the library. */
     public function removeSection(string $key): void
     {
-        abort_unless($this->canExtend() && SectionKey::isCopy($key), 404);
+        if (SectionKey::isCopy($key)) {
+            $this->keep($key);
+        }
 
-        static::pageSectionRegistry()::remove($this->page, $key);
+        $registry = static::pageSectionRegistry();
+        abort_unless($this->canExtend() && $registry::has($this->page, $key), 404);
+        $registry::remove($this->page, $key);
 
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Section deleted.']);
+        $this->dispatch('toast', ['type' => 'success', 'message' => 'Section removed. You can add it back from the library.']);
+    }
+
+    protected function keep(string $key): void
+    {
+        $section = collect(static::pageSectionRegistry()::forPage($this->page))->firstWhere('key', $key);
+        abort_unless($this->canExtend() && $section !== null, 404);
+
+        ThemeLibrary::save(
+            ThemeLibrary::SECTION,
+            SectionKey::type($key),
+            ($section['name'] ?? '') ?: SectionKey::label($key),
+            static::pageSectionConfigRegistry()::find($this->page, $key),
+        );
+    }
+
+    /** Put a removed original section back on the page. */
+    public function restoreSection(string $key): void
+    {
+        abort_unless($this->canExtend(), 404);
+        static::pageSectionRegistry()::restore($this->page, $key);
+
+        $this->dispatch('toast', ['type' => 'success', 'message' => 'Section added at the end. Switch it on when ready.']);
+    }
+
+    /** Place a saved library section on the page, content included. */
+    public function addFromLibrary(string $id): void
+    {
+        $registry = static::pageSectionRegistry();
+        $item = ThemeLibrary::find($id);
+        abort_unless($this->canExtend() && $item !== null && $item['kind'] === ThemeLibrary::SECTION && in_array($item['type'], static::pageRegistry()::sectionKeysForPage($this->page), true), 404);
+
+        $registry::add($this->page, $item['type'], null, $item['name'], $item['config']);
+
+        $this->dispatch('toast', ['type' => 'success', 'message' => 'Section added at the end. Switch it on when ready.']);
+    }
+
+    public function deleteFromLibrary(string $id): void
+    {
+        abort_unless($this->canExtend(), 404);
+        ThemeLibrary::delete($id);
+
+        $this->dispatch('toast', ['type' => 'success', 'message' => 'Deleted from the library.']);
     }
 
     public function renameSection(string $key, string $name): void
@@ -161,7 +222,8 @@ class PageSectionManager extends Component
     {
         $sections = static::pageSectionRegistry()::forPage($this->page);
 
-        if (empty($sections)) {
+        // An extendable page can really be empty: every section removed.
+        if (empty($sections) && ! $this->canExtend()) {
             $configuredKeys = static::pageRegistry()::sectionKeysForPage($this->page);
 
             $sections = array_map(fn (int $order, string $key) => [
@@ -175,6 +237,8 @@ class PageSectionManager extends Component
             'sections' => $sections,
             'canExtend' => $this->canExtend(),
             'library' => $this->canExtend() ? static::pageSectionRegistry()::library($this->page) : [],
+            'removed' => $this->canExtend() ? static::pageSectionRegistry()::removed($this->page) : [],
+            'savedSections' => $this->canExtend() ? ThemeLibrary::all(ThemeLibrary::SECTION) : [],
             'published' => static::pageSettingsRegistry()::isPublished($this->page),
         ]);
     }
