@@ -301,8 +301,41 @@ class SectionConfigPage extends Component
         ));
     }
 
+    /** Runs the schema's optional per-field 'rules', skipping fields hidden by 'showWhen'. */
+    protected function validateFields(): void
+    {
+        $rules = [];
+        $labels = [];
+
+        foreach ($this->fields() as $field) {
+            [$dependsOn, $expected] = $field['showWhen'] ?? [null, null];
+
+            if (empty($field['rules']) || ($dependsOn !== null && ($this->values[$dependsOn] ?? null) !== $expected)) {
+                continue;
+            }
+
+            $fieldRules = $field['rules'];
+
+            if (isset($field['after']) && filled($this->values[$field['after']] ?? null)) {
+                $fieldRules[] = 'after:values.' . $field['after'];
+            }
+
+            $rules['values.' . $field['key']] = $fieldRules;
+        }
+
+        foreach ($this->fields() as $field) {
+            $labels['values.' . $field['key']] = strtolower($field['label']);
+        }
+
+        if ($rules !== []) {
+            $this->validate($rules, [], $labels);
+        }
+    }
+
     public function save(): void
     {
+        $this->validateFields();
+
         static::pageSectionConfigRegistry()::save($this->page, $this->section, $this->values);
 
         $this->dispatch('toast', [

@@ -1,4 +1,4 @@
-{{-- Main nav — plain links only, no dropdown/mega-menu submenus.
+{{-- Main nav — links with an optional one-level submenu (item 'children').
      Items come from App\Support\EcomxFashion\MenuRegistry ('main-nav'/'topbar'
      menus, admin-editable at /admin/frontend/menus) — the same list now
      drives both the desktop nav below and the mobile drawer further down,
@@ -93,11 +93,20 @@
 
             <nav class="nav" aria-label="Main">
                 @foreach($nav as $n)
-                    <div class="nav__item">
-                        <a href="{{ $n['url'] }}"{!! $n['new_tab'] ? ' target="_blank" rel="noopener"' : '' !!} class="nav__link  {{ $isNavActive($n) ? 'is-active' : '' }}" @mouseenter="mega=null">
+                    @php $children = $n['children'] ?? []; @endphp
+                    <div class="nav__item"@if($children) x-data="{ sub:false }" @mouseenter="sub=true" @mouseleave="sub=false" @focusin="sub=true" @focusout="if (! $el.contains($event.relatedTarget)) sub=false" @endif>
+                        <a href="{{ $n['url'] }}"{!! $n['new_tab'] ? ' target="_blank" rel="noopener"' : '' !!} class="nav__link  {{ $isNavActive($n) || collect($children)->contains($isNavActive) ? 'is-active' : '' }}" @mouseenter="mega=null">
                             {{ $n['label'] }}
                             @if(str_contains(mb_strtolower($n['label']), 'flash sale'))<span class="nav__badge">⚡HOT</span>@endif
+                            @if($children)<span class="nav__caret" aria-hidden="true">▾</span>@endif
                         </a>
+                        @if($children)
+                            <div class="dropdown" x-show="sub" x-cloak>
+                                @foreach($children as $c)
+                                    <a href="{{ $c['url'] }}"{!! ($c['new_tab'] ?? false) ? ' target="_blank" rel="noopener"' : '' !!} class="dropdown__link">{{ $c['label'] }}</a>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
                 @endforeach
             </nav>
@@ -177,7 +186,21 @@
                     <button class="modal__close" @click="drawer=false" aria-label="Close">✕</button>
                 </div>
                 @foreach($nav as $n)
-                    <a href="{{ $n['url'] }}"{!! $n['new_tab'] ? ' target="_blank" rel="noopener"' : '' !!} class="drawer__link"><span>{{ $n['label'] }}</span><span style="color:rgba(var(--pri-rgb),.35)">→</span></a>
+                    @if(! empty($n['children']))
+                        <div x-data="{ sub:false }">
+                            <div class="drawer__link">
+                                <a href="{{ $n['url'] }}"{!! $n['new_tab'] ? ' target="_blank" rel="noopener"' : '' !!} style="flex:1">{{ $n['label'] }}</a>
+                                <button type="button" class="drawer__toggle" @click="sub=!sub" :aria-expanded="sub" aria-label="Toggle {{ $n['label'] }} submenu" x-text="sub ? '−' : '+'"></button>
+                            </div>
+                            <div class="drawer__sub" x-show="sub" x-cloak>
+                                @foreach($n['children'] as $c)
+                                    <a href="{{ $c['url'] }}"{!! ($c['new_tab'] ?? false) ? ' target="_blank" rel="noopener"' : '' !!}>{{ $c['label'] }}</a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @else
+                        <a href="{{ $n['url'] }}"{!! $n['new_tab'] ? ' target="_blank" rel="noopener"' : '' !!} class="drawer__link"><span>{{ $n['label'] }}</span><span style="color:rgba(var(--pri-rgb),.35)">→</span></a>
+                    @endif
                 @endforeach
                 <a href="{{ route('ecomx-fashion.reviews') }}" style="margin-top:18px;font-size:13.5px;color:var(--ac2)">Customer Reviews ★ 4.8</a>
                 <div style="margin-top:20px;display:flex;flex-direction:column;gap:12px;border-top:1px solid rgba(var(--pri-rgb),.07);padding-top:18px">

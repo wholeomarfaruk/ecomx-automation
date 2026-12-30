@@ -1,5 +1,24 @@
 <div x-data x-init="$store.pageName = { name: 'Categories', slug: 'catalog-categories' }">
 
+    @script
+    <script>
+        // Root-relative path (no domain), ready to paste into a menu item's URL.
+        window.copyCategoryLink = async (path) => {
+            try {
+                await navigator.clipboard.writeText(path);
+            } catch (e) {
+                const ta = Object.assign(document.createElement('textarea'), { value: path });
+                ta.style.cssText = 'position:fixed;opacity:0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                ta.remove();
+            }
+            Toast.fire({ icon: 'success', title: 'Copied: ' + path });
+        };
+    </script>
+    @endscript
+
     {{-- Header --}}
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div class="grid grid-cols-3 gap-3 flex-1 max-w-lg">

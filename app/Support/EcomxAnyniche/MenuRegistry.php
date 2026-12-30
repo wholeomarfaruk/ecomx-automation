@@ -2,6 +2,8 @@
 
 namespace App\Support\EcomxAnyniche;
 
+use App\Support\MenuLink;
+
 /**
  * File-backed (no DB) registry of admin-editable navigation menus for the
  * offcanvas — see resources/views/ecomx-anyniche/partials/offcanvas.blade.php.
@@ -207,7 +209,7 @@ class MenuRegistry
     {
         $data = static::read();
 
-        return $data[$menu] ?? static::defaultItems($menu);
+        return MenuLink::resolve($data[$menu] ?? static::defaultItems($menu));
     }
 
     public static function save(string $menu, array $items): void
@@ -282,6 +284,7 @@ class MenuRegistry
                 'image_id' => ! empty($item['image_id']) ? (int) $item['image_id'] : null,
                 'url' => (string) ($item['url'] ?? ''),
                 'new_tab' => (bool) ($item['new_tab'] ?? false),
+                ...MenuLink::attributes($item),
                 'children' => array_values(array_map(function (array $child) {
                     return [
                         'id' => $child['id'] ?? (string) \Illuminate\Support\Str::uuid(),
@@ -290,6 +293,7 @@ class MenuRegistry
                         'image_id' => ! empty($child['image_id']) ? (int) $child['image_id'] : null,
                         'url' => (string) ($child['url'] ?? ''),
                         'new_tab' => (bool) ($child['new_tab'] ?? false),
+                        ...MenuLink::attributes($child),
                     ];
                 }, $item['children'] ?? [])),
             ];

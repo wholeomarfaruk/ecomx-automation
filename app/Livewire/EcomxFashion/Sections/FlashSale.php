@@ -5,6 +5,7 @@ namespace App\Livewire\EcomxFashion\Sections;
 use App\Livewire\Concerns\TogglesWishlist;
 use App\Models\Product;
 use App\Support\EcomxFashion\Catalog;
+use App\Support\EcomxFashion\FlashSaleSchedule;
 use App\Support\EcomxFashion\PageSectionConfigRegistry;
 use Livewire\Attributes\Lazy;
 use Livewire\Component;
@@ -25,6 +26,10 @@ class FlashSale extends Component
 
     public function mount(): void
     {
+        if (FlashSaleSchedule::current() === null) {
+            return; // not started yet or already over — render() outputs an empty shell
+        }
+
         $config = PageSectionConfigRegistry::find('home', 'flash-sale');
         $this->badge = $config['badge'] ?? '' ?: static::DEFAULT_BADGE;
         $this->heading = $config['heading'] ?? '' ?: static::DEFAULT_HEADING;
@@ -74,11 +79,15 @@ class FlashSale extends Component
 
     public function placeholder()
     {
-        return view('ecomx-fashion.livewire.sections.skeletons.flash-sale');
+        return FlashSaleSchedule::current() === null
+            ? '<section hidden></section>'
+            : view('ecomx-fashion.livewire.sections.skeletons.flash-sale');
     }
 
     public function render()
     {
-        return view('ecomx-fashion.livewire.sections.flash-sale');
+        return view('ecomx-fashion.livewire.sections.flash-sale', [
+            'timer' => $this->flashSale === [] ? null : FlashSaleSchedule::current(),
+        ]);
     }
 }

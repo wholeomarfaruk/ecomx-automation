@@ -200,7 +200,8 @@ window.initFlatpickr = () => {
             time_24hr: true,
             dateFormat: "Y-m-d H:i:S",
             enableSeconds: true,
-            defaultDate: defaultDate || new Date(),
+            // data-allow-empty: leave an unset field blank instead of showing "now".
+            defaultDate: defaultDate || ("allowEmpty" in el.dataset ? null : new Date()),
             minuteIncrement: 1,
             ...flatpickrLimits(el),
             onChange: function () {

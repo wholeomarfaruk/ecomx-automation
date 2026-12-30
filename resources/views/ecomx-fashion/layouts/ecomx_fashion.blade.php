@@ -80,6 +80,10 @@
     @livewire('ecomx-fashion.search-modal')
     @livewire('ecomx-fashion.wishlist-drawer')
     @livewire('ecomx-fashion.auth-modal')
+    {{-- Admin > Site Settings > Chat Box; off by default. --}}
+    @if(app(\App\Support\EcomxFashion\Chat\ChatSettings::class)->enabled())
+        @livewire('ecomx-fashion.chat-box')
+    @endif
 
     @livewireScripts
 

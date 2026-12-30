@@ -2,6 +2,8 @@
 
 namespace App\Support\EcomxFashion;
 
+use App\Support\MenuLink;
+
 /**
  * File-backed (no DB) registry of admin-editable navigation menus for this
  * theme. Storage: resources/{active theme}/config/menus.json. Mirrors
@@ -36,10 +38,9 @@ namespace App\Support\EcomxFashion;
  *
  * Item shape: ['id' => string, 'label' => string, 'icon' => ?string,
  *   'image_id' => ?int, 'url' => string, 'new_tab' => bool, 'children' => Item[]].
- * 'children' is always empty here — none of this theme's five menus render
- * a submenu — but the shape stays consistent with EcomxAnyniche's registry
- * for the same reasons (future-proofing, shared mental model), even though
- * nothing here currently reads it.
+ * 'children' is one level deep (child items have no 'children' of their own).
+ * Only 'main-nav' renders it: a hover dropdown on desktop, an accordion in the
+ * mobile drawer (header.blade.php).
  */
 class MenuRegistry
 {
@@ -174,7 +175,7 @@ class MenuRegistry
     {
         $data = static::read();
 
-        return $data[$menu] ?? static::defaultItems($menu);
+        return MenuLink::resolve($data[$menu] ?? static::defaultItems($menu));
     }
 
     public static function save(string $menu, array $items): void
@@ -196,7 +197,16 @@ class MenuRegistry
                 'image_id' => ! empty($item['image_id']) ? (int) $item['image_id'] : null,
                 'url' => (string) ($item['url'] ?? ''),
                 'new_tab' => (bool) ($item['new_tab'] ?? false),
-                'children' => [], // this theme's menus never render children — see class docblock
+                ...MenuLink::attributes($item),
+                'children' => array_values(array_map(fn (array $child) => [
+                    'id' => $child['id'] ?? (string) \Illuminate\Support\Str::uuid(),
+                    'label' => (string) ($child['label'] ?? ''),
+                    'icon' => ($child['icon'] ?? '') !== '' ? $child['icon'] : null,
+                    'image_id' => ! empty($child['image_id']) ? (int) $child['image_id'] : null,
+                    'url' => (string) ($child['url'] ?? ''),
+                    'new_tab' => (bool) ($child['new_tab'] ?? false),
+                    ...MenuLink::attributes($child),
+                ], $item['children'] ?? [])),
             ];
         }, $items));
     }

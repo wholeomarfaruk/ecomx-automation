@@ -1,10 +1,12 @@
-<section class="container section" aria-label="Flash sale">
+{{-- One root element always: Livewire can't attach to a component whose root sits inside an @if. --}}
+<section class="container section" aria-label="Flash sale" data-flash-sale @if($timer === null) style="display:none" @endif>
+@if($timer !== null)
     <div class="flash">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:24px">
             <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
                 <span class="flash__badge">{{ $badge }}</span>
                 <h2 style="color:var(--sec);font-size:clamp(24px,2.6vw,34px)">{{ $heading }}</h2>
-                <div class="flash__timer" style="display:flex;align-items:center;gap:6px" x-data="countdown()">
+                <div class="flash__timer" style="display:flex;align-items:center;gap:6px" x-data="countdown(@js($timer))">
                     <span x-text="h"></span><span style="color:var(--ac3)">:</span><span x-text="m"></span><span style="color:var(--ac3)">:</span><span x-text="s"></span>
                 </div>
             </div>
@@ -22,4 +24,5 @@
             @endforeach
         </div>
     </div>
+@endif
 </section>

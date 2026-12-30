@@ -438,38 +438,36 @@ document.addEventListener('alpine:init', () => {
         };
     });
 
-    // Countdown timer for the flash-sale band. Always counts down to
-    // 23:59:59 Bangladesh time (Asia/Dhaka, UTC+6, no DST) *today*, so it
-    // reads the same real end-of-day target on every refresh instead of
-    // restarting from a fixed duration — and rolls over to the next day
-    // automatically once it hits zero.
-    Alpine.data('countdown', () => ({
-        end: 0,
+    // Flash-sale countdown. `end`/`repeat` (unix millis) come from the admin
+    // schedule via FlashSaleSchedule::current(). Repeating sales roll over to
+    // the next cycle at zero; one-time sales (repeat = 0) hide their
+    // [data-flash-sale] wrapper instead.
+    Alpine.data('countdown', ({ end, repeat }) => ({
+        end,
+        timer: null,
         h: '00', m: '00', s: '00',
-        endOfDayDhaka() {
-            const DHAKA_OFFSET_MS = 6 * 3600000; // UTC+6, fixed (no DST)
-            const nowDhaka = new Date(Date.now() + DHAKA_OFFSET_MS);
-            const y = nowDhaka.getUTCFullYear();
-            const mo = nowDhaka.getUTCMonth();
-            const d = nowDhaka.getUTCDate();
-            // 23:59:59 Dhaka time expressed back in real UTC millis.
-            return Date.UTC(y, mo, d, 23, 59, 59, 999) - DHAKA_OFFSET_MS;
-        },
         tick() {
-            let left = this.end - Date.now();
-            if (left <= 0) {
-                this.end = this.endOfDayDhaka();
-                left = this.end - Date.now();
+            const now = Date.now();
+            if (repeat > 0 && now >= this.end) {
+                this.end += (Math.floor((now - this.end) / repeat) + 1) * repeat;
             }
+            const left = Math.max(0, this.end - now);
             const p = (n) => String(n).padStart(2, '0');
             this.h = p(Math.floor(left / 3600000));
             this.m = p(Math.floor(left / 60000) % 60);
             this.s = p(Math.floor(left / 1000) % 60);
+            if (left === 0) {
+                clearInterval(this.timer);
+                const wrapper = this.$root.closest('[data-flash-sale]');
+                if (wrapper) wrapper.style.display = 'none';
+            }
         },
         init() {
-            this.end = this.endOfDayDhaka();
+            this.timer = setInterval(() => this.tick(), 1000);
             this.tick();
-            setInterval(() => this.tick(), 1000);
+        },
+        destroy() {
+            clearInterval(this.timer);
         },
     }));
 });

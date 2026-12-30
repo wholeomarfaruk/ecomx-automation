@@ -6,6 +6,7 @@ use App\Livewire\Concerns\TogglesWishlist;
 use App\Models\Product as ProductModel;
 use App\Models\ProductVariant;
 use App\Services\OfferService;
+use App\Support\EcomxFashion\FlashSaleSchedule;
 use Livewire\Attributes\Lazy;
 use Livewire\Component;
 
@@ -418,6 +419,8 @@ class ProductGalleryBuyBox extends Component
 
     public function render()
     {
-        return view('ecomx-fashion.livewire.product-gallery-buy-box');
+        return view('ecomx-fashion.livewire.product-gallery-buy-box', [
+            'flashTimer' => $this->flashSale ? FlashSaleSchedule::current() : null,
+        ]);
     }
 }

@@ -49,7 +49,7 @@
     "src": "node_modules/boxicons/fonts/boxicons.woff2"
   },
   "resources/css/admin.css": {
-    "file": "assets/app-BOS2cHgq.css",
+    "file": "assets/app-7fqnT1_l.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "admin",
@@ -59,7 +59,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-BOS2cHgq.css",
+    "file": "assets/app-7fqnT1_l.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "admin",
@@ -81,7 +81,7 @@
     ]
   },
   "resources/ecomx-anyniche/scss/app.scss": {
-    "file": "assets/app-Dkv2pVUT.css",
+    "file": "assets/app-DnjmxMIg.css",
     "src": "resources/ecomx-anyniche/scss/app.scss",
     "isEntry": true,
     "name": "app",
@@ -90,7 +90,7 @@
     ]
   },
   "resources/ecomx-fashion/js/app.js": {
-    "file": "assets/app-BrJUPpLc.js",
+    "file": "assets/app-C0RIjkxK.js",
     "name": "app",
     "src": "resources/ecomx-fashion/js/app.js",
     "isEntry": true,
@@ -102,11 +102,11 @@
     ]
   },
   "resources/ecomx-fashion/scss/app.scss": {
-    "file": "assets/app-CuvKIL9G.css",
+    "file": "assets/app-BnDVk4UN.css",
     "src": "resources/ecomx-fashion/scss/app.scss"
   },
   "resources/js/admin.js": {
-    "file": "assets/admin-Bp3gOOkA.js",
+    "file": "assets/admin-Bqpr_DZ6.js",
     "name": "admin",
     "src": "resources/js/admin.js",
     "isEntry": true,

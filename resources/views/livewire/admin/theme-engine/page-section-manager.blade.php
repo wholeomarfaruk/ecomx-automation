@@ -46,7 +46,18 @@
                                     <th class="px-4 py-2.5 text-left font-medium text-gray-500">Edit</th>
                                 </tr>
                             </thead>
-                            <tbody id="section-sortable-body" wire:ignore.self class="divide-y divide-gray-100">
+                            {{-- x-init (not a livewire:init script): this page is reached via wire:navigate, where livewire:init has already fired. --}}
+                            <tbody wire:ignore.self class="divide-y divide-gray-100"
+                                x-data="{ sortable: null, destroy() { this.sortable?.destroy() } }"
+                                x-init="sortable = new Sortable($el, {
+                                    handle: '.section-drag-handle',
+                                    draggable: 'tr',
+                                    animation: 150,
+                                    onEnd: (e) => {
+                                        if (e.oldIndex === e.newIndex) return;
+                                        $wire.reorder(Array.from($el.querySelectorAll('tr[data-key]')).map((tr) => tr.dataset.key));
+                                    },
+                                })">
                                 @foreach ($sections as $section)
                                     <tr wire:key="section-{{ $section['key'] }}" data-key="{{ $section['key'] }}">
                                         <td class="section-drag-handle px-4 py-2.5 cursor-grab text-gray-300">
@@ -122,36 +133,4 @@
             </div>
         </div>
     </div>
-
-    @push('scripts')
-    <script>
-    document.addEventListener('livewire:init', () => {
-        let sortable = null;
-
-        const initSortable = () => {
-            const el = document.getElementById('section-sortable-body');
-            if (!el || el.dataset.sortableInit) return;
-            el.dataset.sortableInit = '1';
-
-            sortable = new Sortable(el, {
-                handle: '.section-drag-handle',
-                animation: 150,
-                onEnd: () => {
-                    const keys = Array.from(el.querySelectorAll('tr')).map(tr => tr.dataset.key);
-                    const root = el.closest('[wire\\:id]');
-                    const component = Livewire.find(root.getAttribute('wire:id'));
-                    component.call('reorder', keys);
-                },
-            });
-        };
-
-        initSortable();
-        Livewire.hook('morph.updated', () => {
-            const el = document.getElementById('section-sortable-body');
-            if (el) delete el.dataset.sortableInit;
-            initSortable();
-        });
-    });
-    </script>
-    @endpush
 </div>

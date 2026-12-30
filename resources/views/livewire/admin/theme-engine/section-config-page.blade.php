@@ -37,7 +37,10 @@
             <x-empty-state title="Nothing to configure" description="No configurable fields for this section yet." />
         @else
             @foreach ($this->fields() as $field)
-                <div class="pb-6 border-b border-gray-100 last:border-b-0 last:pb-0">
+                <div wire:key="field-{{ $field['key'] }}" class="pb-6 border-b border-gray-100 last:border-b-0 last:pb-0"
+                    @isset($field['showWhen'])
+                        x-show="$wire.values['{{ $field['showWhen'][0] }}'] === '{{ $field['showWhen'][1] }}'"
+                    @endisset>
                     <div class="flex items-center justify-between mb-2">
                         <h3 class="text-sm font-semibold text-gray-800">{{ $field['label'] }}</h3>
                         @if ($field['type'] === 'media_list')
@@ -90,6 +93,26 @@
                             value="{{ $values[$field['key']] ?? '' }}"
                             onchange="@this.call('updateText', '{{ $field['key'] }}', this.value)"
                             class="w-full rounded-lg border-gray-300 text-sm focus:border-indigo-400 focus:ring-indigo-400">
+                    @elseif ($field['type'] === 'select')
+                        <select wire:model="values.{{ $field['key'] }}" class="w-full rounded-lg border-gray-300 text-sm focus:border-indigo-400 focus:ring-indigo-400">
+                            @foreach ($field['options'] as $optionValue => $optionLabel)
+                                <option value="{{ $optionValue }}">{{ $optionLabel }}</option>
+                            @endforeach
+                        </select>
+                    @elseif ($field['type'] === 'number')
+                        <input type="number" step="1" min="{{ $field['min'] ?? '' }}" max="{{ $field['max'] ?? '' }}"
+                            wire:model="values.{{ $field['key'] }}" class="w-full rounded-lg border-gray-300 text-sm focus:border-indigo-400 focus:ring-indigo-400">
+                    @elseif ($field['type'] === 'datetime')
+                        <div class="flex items-center gap-2" x-data>
+                            <input type="text" readonly placeholder="YYYY-MM-DD HH:MM" data-allow-empty x-ref="picker"
+                                value="{{ $values[$field['key']] ?? '' }}"
+                                wire:model="values.{{ $field['key'] }}" class="flatpickr cursor-pointer bg-white w-full rounded-lg border-gray-300 text-sm focus:border-indigo-400 focus:ring-indigo-400">
+                            <button type="button" x-on:click="$refs.picker._flatpickr?.clear()"
+                                class="px-3 py-2 text-xs font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition">
+                                Clear
+                            </button>
+                        </div>
+                        <p class="mt-1 text-xs text-gray-400">Timezone: {{ site_timezone() }}</p>
                     @elseif ($field['type'] === 'rich_text')
                         <x-rich-text-editor :wire-model="'values.' . $field['key']" class="w-full" />
                     @elseif ($field['type'] === 'checkbox')
@@ -308,6 +331,13 @@
                             </div>
                         @endif
                     @endif
+
+                    @isset($field['help'])
+                        <p class="mt-1 text-xs text-gray-400">{{ $field['help'] }}</p>
+                    @endisset
+                    @error('values.' . $field['key'])
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
             @endforeach
         @endif

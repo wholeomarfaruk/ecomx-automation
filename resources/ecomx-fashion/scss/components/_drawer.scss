@@ -2,3 +2,6 @@
 .overlay{position:fixed;inset:0;z-index:90;background:rgba(var(--pri-rgb),.4);}
 .drawer{position:absolute;top:0;bottom:0;left:0;width:82%;max-width:340px;background:var(--sec);padding:24px;display:flex;flex-direction:column;gap:4px;animation:sh-slide .3s ease both;overflow-y:auto;}
 .drawer__link{display:flex;justify-content:space-between;padding:14px 4px;font-size:16px;border-bottom:1px solid rgba(var(--pri-rgb),.07);}
+.drawer__toggle{background:none;border:none;padding:0 6px;font-size:20px;line-height:1;color:rgba(var(--pri-rgb),.5);cursor:pointer;}
+.drawer__sub{display:flex;flex-direction:column;padding:6px 0 10px 16px;border-bottom:1px solid rgba(var(--pri-rgb),.07);}
+.drawer__sub a{padding:9px 4px;font-size:14px;color:rgba(var(--pri-rgb),.75);}

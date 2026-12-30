@@ -3,8 +3,11 @@
 namespace App\Livewire\Admin\Frontend;
 
 use App\Livewire\Traits\WithMediaPicker;
+use App\Models\Category;
 use App\Support\EcomxAnyniche\ThemeRegistry;
 use App\Support\IconLibrary;
+use App\Support\MenuLink;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 /**
@@ -65,6 +68,10 @@ class Menus extends Component
     public string $formIcon = '';
     /** File id for the item's image, set via the media picker (WithMediaPicker::mediaSelected). Takes visual priority over formIcon in the offcanvas. */
     public ?int $formImageId = null;
+    /** What the item points at: a typed URL, a storefront page, or a category — see MenuLink. */
+    public string $formLinkType = 'custom';
+    public string $formLinkPage = '';
+    public string $formLinkCategory = '';
     public string $formUrl = '';
     public bool $formNewTab = false;
 
@@ -96,15 +103,13 @@ class Menus extends Component
     /**
      * Menu slugs (within the active theme's MENUS) that never accept a
      * submenu — currently just ecomx-anyniche's 'header' (its top bar
-     * renders a flat strip only). A theme not listed here simply has no
-     * such restriction; ecomx-fashion's five menus don't render children at
-     * all today, so this is moot for it either way (see its MenuRegistry's
-     * docblock), but the check stays generic rather than hardcoding a
-     * single theme's slug directly in the guards below.
+     * renders a flat strip only) and ecomx-fashion's
+     * top bar + footer columns, which are plain link lists. Slugs are
+     * unique enough across themes to share one list.
      */
     public static function noChildrenMenus(): array
     {
-        return ['header'];
+        return ['header', 'topbar', 'footer-shop', 'footer-about', 'footer-help'];
     }
 
     public function mount(): void
@@ -204,6 +209,7 @@ class Menus extends Component
         $this->formLabel = '';
         $this->formIcon = '';
         $this->formImageId = null;
+        $this->reset('formLinkType', 'formLinkPage', 'formLinkCategory');
         $this->formUrl = '';
         $this->formNewTab = false;
     }
@@ -232,6 +238,9 @@ class Menus extends Component
         $this->formLabel = $item['label'];
         $this->formIcon = $item['icon'] ?? '';
         $this->formImageId = $item['image_id'] ?? null;
+        $this->formLinkType = $item['link_type'] ?? 'custom';
+        $this->formLinkPage = $this->formLinkType === 'page' ? $item['link_id'] : '';
+        $this->formLinkCategory = $this->formLinkType === 'category' ? $item['link_id'] : '';
         $this->formUrl = $item['url'];
         $this->formNewTab = $item['new_tab'];
     }
@@ -244,6 +253,7 @@ class Menus extends Component
         $this->formLabel = '';
         $this->formIcon = '';
         $this->formImageId = null;
+        $this->reset('formLinkType', 'formLinkPage', 'formLinkCategory');
         $this->formUrl = '';
         $this->formNewTab = false;
     }
@@ -262,14 +272,33 @@ class Menus extends Component
 
         $this->validate([
             'formLabel' => ['required', 'string', 'max:60'],
-            'formUrl' => ['required', 'string', 'max:2048'],
+            'formLinkType' => ['required', Rule::in(MenuLink::TYPES)],
+            'formUrl' => ['required_if:formLinkType,custom', 'nullable', 'string', 'max:2048'],
+            'formLinkPage' => ['required_if:formLinkType,page', 'nullable', Rule::in(array_keys(MenuLink::pages()))],
+            'formLinkCategory' => ['required_if:formLinkType,category', 'nullable', Rule::exists('categories', 'id')->withoutTrashed()],
+        ], [
+            'formUrl.required_if' => 'Enter a URL.',
+            'formLinkPage.required_if' => 'Choose a page.',
+            'formLinkCategory.required_if' => 'Choose a category.',
         ]);
+
+        $url = match ($this->formLinkType) {
+            'page' => MenuLink::pages()[$this->formLinkPage]['url'],
+            'category' => MenuLink::categoryPath(Category::findOrFail($this->formLinkCategory)->slug),
+            default => $this->formUrl,
+        };
 
         $payload = [
             'label' => $this->formLabel,
             'icon' => $this->formIcon !== '' ? $this->formIcon : null,
             'image_id' => $this->formImageId,
-            'url' => $this->formUrl,
+            'url' => $url,
+            'link_type' => $this->formLinkType,
+            'link_id' => match ($this->formLinkType) {
+                'page' => $this->formLinkPage,
+                'category' => $this->formLinkCategory,
+                default => '',
+            },
             'new_tab' => $this->formNewTab,
         ];
 
@@ -280,7 +309,7 @@ class Menus extends Component
             if ($this->editingId === null) {
                 $this->items[] = array_merge(
                     $registry::newItem($payload['label'], $payload['url'], $payload['icon'], $payload['new_tab']),
-                    ['image_id' => $payload['image_id']]
+                    $payload
                 );
             } else {
                 foreach ($this->items as &$item) {
@@ -303,8 +332,7 @@ class Menus extends Component
                 if ($this->editingId === null) {
                     $child = $registry::newItem($payload['label'], $payload['url'], $payload['icon'], $payload['new_tab']);
                     unset($child['children']);
-                    $child['image_id'] = $payload['image_id'];
-                    $parent['children'][] = $child;
+                    $parent['children'][] = array_merge($child, $payload);
                 } else {
                     foreach ($parent['children'] as &$child) {
                         if ($child['id'] === $this->editingId) {
@@ -432,9 +460,35 @@ class Menus extends Component
         return null;
     }
 
+    /** @return array<int, array{name: string, path: string}> "Parent › Child" labels, sorted */
+    protected function categoryOptions(): array
+    {
+        $categories = Category::get(['id', 'name', 'parent_id', 'status'])->keyBy('id');
+
+        return $categories
+            ->map(function (Category $c) use ($categories) {
+                $path = [$c->name];
+                $seen = [$c->id => true];
+                $parent = $categories->get($c->parent_id);
+
+                while ($parent && ! isset($seen[$parent->id])) {
+                    array_unshift($path, $parent->name);
+                    $seen[$parent->id] = true;
+                    $parent = $categories->get($parent->parent_id);
+                }
+
+                return ['name' => $c->name, 'path' => implode(' › ', $path) . ($c->status === 'active' ? '' : ' (inactive)')];
+            })
+            ->sortBy('path')
+            ->all();
+    }
+
     public function render()
     {
-        return view('livewire.admin.frontend.menus')
+        return view('livewire.admin.frontend.menus', [
+            'linkPages' => $this->showForm ? MenuLink::pages() : [],
+            'linkCategories' => $this->showForm ? $this->categoryOptions() : [],
+        ])
             ->layout('layouts.admin.admin');
     }
 }

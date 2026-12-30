@@ -31,6 +31,15 @@ namespace App\Support\EcomxFashion;
  *     without fighting over the same shared flag.
  *   - 'faq_list': repeatable {q, a} question/answer pairs, drag-reorderable.
  *   - 'stat_list': repeatable {val, label} stat-tile pairs, drag-reorderable.
+ *   - 'select': dropdown of the field's 'options' (value => label).
+ *   - 'number': whole number input (optional 'min'/'max').
+ *   - 'datetime': date + time picker, entered in the site timezone.
+ *
+ * Optional on any field: 'default' (initial value), 'help' (hint text),
+ * 'rules' (validation on save), 'after' (key of a datetime field this one must
+ * be later than) and 'showWhen' => [key, value] (only shown/validated while
+ * another field holds that value).
+ *
  * New field types can be added here + a matching form partial as sections
  * gain more configurable fields.
  */
@@ -54,6 +63,13 @@ class SectionSchema
                 ['key' => 'badge', 'label' => 'Badge text', 'type' => 'text', 'placeholder' => '⚡ Flash Sale'],
                 ['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'placeholder' => 'Up to 40% off — ends in'],
                 ['key' => 'buttonLabel', 'label' => 'Button label', 'type' => 'text', 'placeholder' => 'View all deals →'],
+                ['key' => 'timerMode', 'label' => 'Timer type', 'type' => 'select', 'default' => 'repeat', 'rules' => ['required', 'in:repeat,once'], 'options' => [
+                    'repeat' => 'Repeat — restart the countdown automatically',
+                    'once' => 'One time — end at a fixed date & time',
+                ]],
+                ['key' => 'startsAt', 'label' => 'Start time (optional)', 'type' => 'datetime', 'rules' => ['nullable', 'date'], 'help' => 'The flash sale stays hidden until this time. In repeat mode the countdown cycles are also counted from it; leave empty to start from midnight.'],
+                ['key' => 'repeatHours', 'label' => 'Repeat every (hours)', 'type' => 'number', 'default' => 24, 'min' => 1, 'max' => 720, 'rules' => ['required', 'integer', 'min:1', 'max:720'], 'showWhen' => ['timerMode', 'repeat']],
+                ['key' => 'endsAt', 'label' => 'End time', 'type' => 'datetime', 'rules' => ['required', 'date'], 'after' => 'startsAt', 'showWhen' => ['timerMode', 'once'], 'help' => 'The flash sale section and countdown disappear after this time. Product sale prices are not changed.'],
             ],
             'promo-strip' => [
                 ['key' => 'banner', 'label' => 'Banner', 'type' => 'media_list'],
@@ -91,7 +107,8 @@ class SectionSchema
     public static function defaultsFor(string $section): array
     {
         return array_map(
-            fn (array $field) => in_array($field['type'], ['text', 'category_select'], true) ? '' : [],
+            fn (array $field) => $field['default']
+                ?? (in_array($field['type'], ['text', 'category_select', 'select', 'number', 'datetime'], true) ? '' : []),
             array_column(static::fieldsFor($section), null, 'key')
         );
     }

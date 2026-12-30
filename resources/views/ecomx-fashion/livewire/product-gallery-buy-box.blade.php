@@ -39,8 +39,8 @@
                     <span style="font-size:20px;font-weight:600;color:var(--ac2)">৳{{ number_format($this->currentPrice) }}</span>
                     <span class="price--old" style="font-size:15px">৳{{ number_format($this->currentComparePrice) }}</span>
                 </div>
-                @if($flashSale)
-                <div x-data="countdown()" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;background:var(--pri);border-radius:12px;padding:11px 16px">
+                @if($flashTimer)
+                <div data-flash-sale x-data="countdown(@js($flashTimer))" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;background:var(--pri);border-radius:12px;padding:11px 16px">
                     <span class="flash__badge" style="font-size:10.5px;padding:6px 12px">⚡ Flash Sale</span>
                     <span style="font-size:12px;color:rgba(var(--sec-rgb),.65)">Ends in</span>
                     <span class="flash__timer" style="display:flex;gap:5px"><span x-text="h" style="padding:4px 8px;font-size:14px"></span><span style="color:var(--ac3)">:</span><span x-text="m" style="padding:4px 8px;font-size:14px"></span><span style="color:var(--ac3)">:</span><span x-text="s" style="padding:4px 8px;font-size:14px"></span></span>

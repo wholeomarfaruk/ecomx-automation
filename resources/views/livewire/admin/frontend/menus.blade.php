@@ -182,6 +182,41 @@
                 </div>
 
                 <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Link to</label>
+                    <select wire:model="formLinkType" class="w-full rounded-lg border-gray-300 text-sm focus:border-indigo-400 focus:ring-indigo-400">
+                        <option value="custom">Custom URL</option>
+                        <option value="page">Page</option>
+                        <option value="category">Category</option>
+                    </select>
+                </div>
+
+                {{-- An empty label is filled in with the picked page/category's name. --}}
+                <div x-show="$wire.formLinkType === 'page'">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Page</label>
+                    <select wire:model="formLinkPage" class="w-full rounded-lg border-gray-300 text-sm focus:border-indigo-400 focus:ring-indigo-400"
+                        x-on:change="if (! $wire.formLabel) $wire.formLabel = $event.target.selectedOptions[0].dataset.name ?? ''">
+                        <option value="">Choose a page</option>
+                        @foreach ($linkPages as $key => $linkPage)
+                            <option value="{{ $key }}" @selected($formLinkPage === (string) $key) data-name="{{ $linkPage['label'] }}">{{ $linkPage['label'] }} ({{ $linkPage['url'] }})</option>
+                        @endforeach
+                    </select>
+                    @error('formLinkPage') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
+                </div>
+
+                <div x-show="$wire.formLinkType === 'category'">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Category</label>
+                    <select wire:model="formLinkCategory" class="w-full rounded-lg border-gray-300 text-sm focus:border-indigo-400 focus:ring-indigo-400"
+                        x-on:change="if (! $wire.formLabel) $wire.formLabel = $event.target.selectedOptions[0].dataset.name ?? ''">
+                        <option value="">Choose a category</option>
+                        @foreach ($linkCategories as $categoryId => $linkCategory)
+                            <option value="{{ $categoryId }}" @selected($formLinkCategory === (string) $categoryId) data-name="{{ $linkCategory['name'] }}">{{ $linkCategory['path'] }}</option>
+                        @endforeach
+                    </select>
+                    <p class="text-xs text-gray-400 mt-1">The link follows the category if its slug changes.</p>
+                    @error('formLinkCategory') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
+                </div>
+
+                <div x-show="$wire.formLinkType === 'custom'">
                     <label class="block text-xs font-medium text-gray-500 mb-1">URL</label>
                     <input type="text" wire:model="formUrl" placeholder="/category/example or https://..." maxlength="2048"
                         class="w-full rounded-lg border-gray-300 text-sm focus:border-indigo-400 focus:ring-indigo-400">

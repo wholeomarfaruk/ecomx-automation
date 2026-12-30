@@ -203,9 +203,9 @@ class SiteSettings extends Component
 
     public function save(): void
     {
-        // AI Order saves through its own component (AiOrderSettings); Enter
-        // in one of its inputs still submits this form — ignore it.
-        if ($this->activeGroup === 'ai_order') {
+        // AI Order and Chat Box save through their own components; Enter in
+        // one of their inputs still submits this form — ignore it.
+        if (in_array($this->activeGroup, ['ai_order', 'chat_box'], true)) {
             return;
         }
 
