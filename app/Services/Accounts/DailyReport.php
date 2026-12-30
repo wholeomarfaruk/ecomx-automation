@@ -39,8 +39,10 @@ class DailyReport
 
         // Per money account: opening / in / out / closing.
         $day = DB::table('journal_entry_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
-            ->where('e.status', JournalEntryStatus::POSTED->value)->whereDate('e.entry_date', $d)
-            ->get(['l.journal_entry_id', 'l.account_id', 'l.debit', 'l.credit', 'e.voucher_type', 'e.transaction_type']);
+            ->leftJoin('master_profiles as p', 'p.id', '=', 'e.master_profile_id')
+            ->where('e.status', JournalEntryStatus::POSTED->value)->whereDate('e.entry_date', $d)->orderBy('e.id')
+            ->get(['l.journal_entry_id', 'l.account_id', 'l.debit', 'l.credit', 'e.voucher_type', 'e.transaction_type',
+                'e.voucher_ref', 'e.entry_number', 'e.description', 'e.party_label', 'p.display_name as profile_name']);
         $byEntry = $day->groupBy('journal_entry_id');
 
         $rows = $cash->map(function ($a) use ($accounts, $before, $day) {
@@ -58,6 +60,8 @@ class DailyReport
         $courier = Account::where('subtype', 'courier')->pluck('id')->all();
         $in = $out = $transfer = $cod = 0;
         $kinds = ['expense' => 0, 'payment' => 0];
+        $moves = ['in' => [], 'out' => []];                 // each line behind the in / out totals
+        $names = $cash->pluck('name', 'id');
         foreach ($byEntry as $ls) {
             $cashLines = $ls->filter(fn ($l) => in_array($l->account_id, $cashIds));
             if ($cashLines->isEmpty()) {
@@ -69,6 +73,17 @@ class DailyReport
                 $transfer += (float) $cashLines->sum('debit');
 
                 continue;
+            }
+            if (abs($delta) >= 0.005) {
+                $e = $ls->first();
+                $party = $e->profile_name ?: $e->party_label;
+                $moves[$delta > 0 ? 'in' : 'out'][] = [
+                    'ref' => $e->voucher_ref ?: $e->entry_number,
+                    'name' => $party ?: ($e->description ?: 'অন্যান্য'),
+                    'detail' => $party ? (string) $e->description : '',
+                    'account' => $cashLines->pluck('account_id')->unique()->map(fn ($id) => $names[$id] ?? '')->filter()->implode(', '),
+                    'amount' => abs($delta),
+                ];
             }
             if ($delta > 0) {
                 $in += $delta;
@@ -111,13 +126,13 @@ class DailyReport
         $closing = DayClosing::latestFor($d);
 
         return [
-            'date' => $date, 'rows' => $rows, 'transfer' => $transfer,
+            'date' => $date, 'rows' => $rows, 'transfer' => $transfer, 'moves' => $moves,
             'tiles' => [
-                'sales' => [$sales, "{$orders} orders · {$returns} returns"],
+                'sales' => [$sales, "{$orders}টা অর্ডার · {$returns}টা ফেরত"],
                 'in' => [$in, 'COD ' . Bdt::money($cod) . ' · কিস্তি ' . Bdt::money($kisti)],
-                'out' => [$out, "Expense {$kinds['expense']} · payment {$kinds['payment']}"],
-                'due' => [$newDue, 'Credit sale ' . $dueLines->pluck('journal_entry_id')->unique()->count()],
-                'stock' => [$stockIn === null ? null : '+' . (float) $stockIn . ' / −' . (float) $stockOut, 'Value ' . Bdt::money($stockValue)],
+                'out' => [$out, "খরচ {$kinds['expense']}টা · পেমেন্ট {$kinds['payment']}টা"],
+                'due' => [$newDue, $dueLines->pluck('journal_entry_id')->unique()->count() . 'টা বাকিতে বিক্রি'],
+                'stock' => [$stockIn === null ? null : '+' . (float) $stockIn . ' / −' . (float) $stockOut, 'মোট দাম ' . Bdt::money($stockValue)],
             ],
             'checklist' => $this->checklist($date, $cash->all()),
             'closing' => $closing, 'closed' => $closing && $closing->status !== 'open',
@@ -132,25 +147,25 @@ class DailyReport
 
         $drafts = JournalEntry::whereIn('status', [JournalEntryStatus::DRAFT->value, JournalEntryStatus::SCHEDULED->value])->whereDate('entry_date', '<=', $d);
         $n = (clone $drafts)->count();
-        $out[] = $n ? ['bad', "{$n}টা draft এখনো post হয়নি (" . Bdt::money((clone $drafts)->sum('amount')) . ')', 'Review', 'accounts.posting', []]
-            : ['ok', 'সব entry post হয়েছে', 'View', 'accounts.posting', []];
+        $out[] = $n ? ['bad', "{$n}টা এন্ট্রি এখনো পাকা (post) হয়নি (" . Bdt::money((clone $drafts)->sum('amount')) . ')', 'দেখুন', 'accounts.posting', []]
+            : ['ok', 'সব এন্ট্রি পাকা (post) হয়েছে', 'দেখুন', 'accounts.posting', []];
 
         $counts = CashCount::whereDate('count_date', $d)->get();
         $diff = $counts->whereNull('adjustment_journal_entry_id')->filter(fn ($c) => abs((float) $c->difference) >= 1);
         $out[] = match (true) {
-            $counts->isEmpty() => ['warn', 'আজ cash count হয়নি', 'Count', 'accounts.cash-bank', []],
-            $diff->isNotEmpty() => ['warn', 'Cash count-এ ' . Bdt::money(abs((float) $diff->sum('difference'))) . ((float) $diff->sum('difference') < 0 ? ' কম' : ' বেশি') . ', এখনো record হয়নি', 'Record', 'accounts.cash-bank', []],
-            default => ['ok', 'Cash count মিলেছে', 'View', 'accounts.cash-bank', []],
+            $counts->isEmpty() => ['warn', 'ক্যাশের টাকা গুনে মিলানো হয়নি', 'গুনুন', 'accounts.cash-bank', []],
+            $diff->isNotEmpty() => ['warn', 'ক্যাশ গুনে ' . Bdt::money(abs((float) $diff->sum('difference'))) . ((float) $diff->sum('difference') < 0 ? ' কম' : ' বেশি') . ', এখনো হিসাবে তোলা হয়নি', 'তুলুন', 'accounts.cash-bank', []],
+            default => ['ok', 'ক্যাশের টাকা মিলেছে', 'দেখুন', 'accounts.cash-bank', []],
         };
 
         $stale = collect($cash)->filter(fn ($a) => ($a['subtype'] ?? '') !== 'cash' && (! $a['last_reconciled_at'] || CarbonImmutable::parse($a['last_reconciled_at'])->lt($date->subDays(7))));
-        $out[] = $stale->isEmpty() ? ['ok', 'Bank / MFS balance মিলানো আছে', 'View', 'accounts.cash-bank', []]
-            : ['warn', $stale->pluck('name')->take(3)->implode(', ') . ' — ৭ দিনে reconcile হয়নি', 'Match', 'accounts.cash-bank', []];
+        $out[] = $stale->isEmpty() ? ['ok', 'ব্যাংক / বিকাশের ব্যালেন্স মিলানো আছে', 'দেখুন', 'accounts.cash-bank', []]
+            : ['warn', $stale->pluck('name')->take(3)->implode(', ') . ' — ৭ দিনে ব্যালেন্স মিলানো হয়নি', 'মিলান', 'accounts.cash-bank', []];
 
         $limit = AccountsSettings::attachmentThreshold();
         $missing = JournalEntry::where('voucher_type', 'expense')->whereDate('entry_date', $d)->whereIn('status', [JournalEntryStatus::POSTED->value, JournalEntryStatus::DRAFT->value])
             ->when($limit > 0, fn ($q) => $q->where('amount', '>', $limit))->doesntHave('attachments')->count();
-        $out[] = $missing ? ['warn', "{$missing}টা expense-এ receipt নেই", 'Fix', 'accounts.expenses', []] : ['ok', 'আজকের সব expense-এ receipt আছে', 'View', 'accounts.expenses', []];
+        $out[] = $missing ? ['warn', "{$missing}টা খরচে রসিদ নেই", 'ঠিক করুন', 'accounts.expenses', []] : ['ok', 'সব খরচে রসিদ আছে', 'দেখুন', 'accounts.expenses', []];
 
         return $out;
     }

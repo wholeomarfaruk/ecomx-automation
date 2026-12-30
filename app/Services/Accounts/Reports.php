@@ -32,15 +32,39 @@ use Illuminate\Support\Facades\DB;
  */
 class Reports
 {
+    /** group → key → [title (print / Excel / saved copies), সহজ নাম, এক লাইনে কী আছে]. */
     public const GROUPS = [
-        'প্রতিদিন' => ['daily' => ['Daily report', 'দিন শেষের হিসাব'], 'saved' => ['Saved reports', '']],
-        'Financial statements' => ['pl' => ['Profit & Loss', 'লাভ-ক্ষতি'], 'bs' => ['Balance Sheet', 'সম্পদ ও দায়'], 'tb' => ['Trial Balance', ''], 'cf' => ['Cash flow', '']],
-        'Books · খাতা' => ['cash' => ['Cash book', 'নগদ খাতা'], 'bank' => ['Bank book', ''], 'day' => ['Day book', ''], 'party' => ['Party ledger', '']],
-        'Business' => ['sales' => ['Sales summary', ''], 'stock' => ['Stock valuation', ''], 'aging' => ['Receivable aging', ''], 'payaging' => ['Payable aging', ''],
-            'exp' => ['Expense by category', ''], 'loan' => ['Loan & EMI schedule', ''], 'payroll' => ['Payroll summary', '']],
+        'প্রতিদিনের হিসাব' => [
+            'daily' => ['Daily report', 'দিনের হিসাব', 'আজ কত আসলো, কত গেলো, হাতে কত আছে'],
+            'cash' => ['Cash book', 'নগদ খাতা', 'নগদ টাকার প্রতিটা লেনদেন'],
+            'bank' => ['Bank book', 'ব্যাংক / বিকাশ খাতা', 'ব্যাংক ও মোবাইল ব্যাংকিং-এর লেনদেন'],
+        ],
+        'লাভ ও বিক্রি' => [
+            'pl' => ['Profit & Loss', 'লাভ-ক্ষতি', 'বিক্রি আর খরচ মিলিয়ে কত লাভ হলো'],
+            'sales' => ['Sales summary', 'বিক্রির হিসাব', 'কত বিক্রি, কত ফেরত'],
+            'exp' => ['Expense by category', 'খরচের হিসাব', 'কোন খাতে কত খরচ হলো'],
+            'stock' => ['Stock valuation', 'স্টকের দাম', 'গুদামে কত টাকার মাল আছে'],
+        ],
+        'পাওনা ও দেনা' => [
+            'aging' => ['Receivable aging', 'কাস্টমারের কাছে পাওনা', 'কে কত দেবে, কতদিন ধরে বাকি'],
+            'payaging' => ['Payable aging', 'সাপ্লায়ারের দেনা', 'কাকে কত দিতে হবে'],
+            'party' => ['Party ledger', 'একজনের পুরো খাতা', 'এক কাস্টমার / সাপ্লায়ারের সব লেনদেন'],
+            'loan' => ['Loan & EMI schedule', 'লোন ও কিস্তি', 'কোন কিস্তি কবে'],
+        ],
+        self::MORE => [
+            'bs' => ['Balance Sheet', 'সম্পদ ও দায়', 'ব্যবসার মোট সম্পদ আর মোট দেনা'],
+            'cf' => ['Cash flow', 'টাকার আসা-যাওয়া', 'কোন কাজে টাকা আসলো, কোথায় গেলো'],
+            'day' => ['Day book', 'সব লেনদেনের খাতা', 'সময় ধরে প্রতিটা এন্ট্রি'],
+            'tb' => ['Trial Balance', 'রেওয়ামিল', 'সব খাতার ডেবিট-ক্রেডিট মিলানো'],
+            'payroll' => ['Payroll summary', 'বেতনের হিসাব', 'মাসে কত বেতন, কত বাকি'],
+            'saved' => ['Saved reports', 'সেভ করা রিপোর্ট', 'নিজে থেকে চলা রিপোর্ট আর পুরনো কপি'],
+        ],
     ];
 
-    public const PERIODS = ['month' => 'This month', 'last_month' => 'Last month', 'year' => 'This year (Jul–Jun)', 'custom' => 'Custom'];
+    /** The group the page keeps folded: mostly for the accountant. */
+    public const MORE = 'আরও রিপোর্ট';
+
+    public const PERIODS = ['month' => 'এই মাস', 'last_month' => 'গত মাস', 'year' => 'এই বছর (জুলাই–জুন)', 'custom' => 'তারিখ বেছে নিন'];
 
     /** Reports that are "as of" a date rather than a period. */
     public const AS_OF = ['bs', 'tb', 'stock', 'aging', 'payaging', 'loan'];
@@ -58,6 +82,18 @@ class Reports
         }
 
         return 'Report';
+    }
+
+    /** @return array{0: string, 1: string} the everyday name and one-line explanation */
+    public static function plain(string $key): array
+    {
+        foreach (self::GROUPS as $items) {
+            if (isset($items[$key])) {
+                return [$items[$key][1], $items[$key][2]];
+            }
+        }
+
+        return ['রিপোর্ট', ''];
     }
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable} */

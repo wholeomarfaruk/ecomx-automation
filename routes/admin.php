@@ -99,38 +99,19 @@ Route::prefix('purchase')->name('purchase.')->middleware('module:purchase')->gro
     Route::get('/orders/{id}/edit', App\Livewire\Admin\Purchase\PurchaseOrderForm::class)->name('orders.edit');
 });
 
-// Accounts
+// Accounts — the books live in the Accounts Panel (/accounts, routes/accounts.php).
+// Only pages the panel has no equivalent for remain here: the per-order /
+// per-customer ledgers opened from Sales and Customers, plus the fee report,
+// opening balance, chart of accounts and fiscal periods (linked from the
+// panel's sidebar).
 Route::prefix('accounts')->name('accounts.')->middleware('module:accounts')->group(function () {
-    Route::get('/', App\Livewire\Admin\Accounts\Dashboard::class)->name('dashboard');
-    Route::get('/transactions', App\Livewire\Admin\Accounts\Transactions::class)->name('transactions');
-    Route::get('/cash-accounts', App\Livewire\Admin\Accounts\CashBankAccounts::class)->name('cash-accounts.index');
-    Route::get('/cash-accounts/{accountId}/ledger', App\Livewire\Admin\Accounts\CashBankLedger::class)->name('cash-accounts.ledger');
-    Route::get('/receivables', App\Livewire\Admin\Accounts\Receivables::class)->name('receivables.index');
-    Route::get('/payables', App\Livewire\Admin\Accounts\Payables::class)->name('payables.index');
-    Route::get('/loans', App\Livewire\Admin\Accounts\Loans::class)->name('loans.index');
-    Route::get('/fixed-assets', App\Livewire\Admin\Accounts\FixedAssets::class)->name('fixed-assets.index');
-    Route::get('/owner-equity', App\Livewire\Admin\Accounts\OwnerEquity::class)->name('owner-equity.index');
-    Route::get('/expenses', App\Livewire\Admin\Accounts\Expenses::class)->name('expenses.index');
-    Route::get('/expenses/recurring', App\Livewire\Admin\Accounts\RecurringExpenses::class)->name('expenses.recurring');
-
-    Route::prefix('reports')->name('reports.')->group(function () {
-        Route::get('/', App\Livewire\Admin\Accounts\Reports\ReportsIndex::class)->name('index');
-        Route::get('/pnl', App\Livewire\Admin\Accounts\Reports\ProfitAndLoss::class)->name('pnl');
-        Route::get('/balance-sheet', App\Livewire\Admin\Accounts\Reports\BalanceSheet::class)->name('balance-sheet');
-        Route::get('/cash-flow', App\Livewire\Admin\Accounts\Reports\CashFlow::class)->name('cash-flow');
-        Route::get('/fees', App\Livewire\Admin\Accounts\Reports\FeeReport::class)->name('fees');
-        Route::get('/orders', App\Livewire\Admin\Accounts\Reports\OrderLedgers::class)->name('order-ledgers');
-        Route::get('/orders/{orderId}/ledger', App\Livewire\Admin\Accounts\Reports\OrderLedger::class)->name('order-ledger');
-        Route::get('/customers', App\Livewire\Admin\Accounts\Reports\CustomerLedgers::class)->name('customer-ledgers');
-        Route::get('/customers/{customerId}/ledger', App\Livewire\Admin\Accounts\Reports\CustomerLedger::class)->name('customer-ledger');
-    });
-
-    Route::prefix('settings')->name('settings.')->group(function () {
-        Route::get('/opening-balance', App\Livewire\Admin\Accounts\Settings\OpeningBalance::class)->name('opening-balance');
-        Route::get('/chart-of-accounts', App\Livewire\Admin\Accounts\Settings\ChartOfAccounts::class)->name('chart-of-accounts');
-        Route::get('/journal-entries', App\Livewire\Admin\Accounts\Settings\JournalEntries::class)->name('journal-entries');
-        Route::get('/fiscal-periods', App\Livewire\Admin\Accounts\Settings\FiscalPeriods::class)->name('fiscal-periods');
-    });
+    Route::redirect('/', '/accounts');
+    Route::get('/reports/orders/{orderId}/ledger', App\Livewire\Admin\Accounts\Reports\OrderLedger::class)->name('reports.order-ledger');
+    Route::get('/reports/customers/{customerId}/ledger', App\Livewire\Admin\Accounts\Reports\CustomerLedger::class)->name('reports.customer-ledger');
+    Route::get('/reports/fees', App\Livewire\Admin\Accounts\Reports\FeeReport::class)->name('reports.fees');
+    Route::get('/settings/opening-balance', App\Livewire\Admin\Accounts\Settings\OpeningBalance::class)->name('settings.opening-balance');
+    Route::get('/settings/chart-of-accounts', App\Livewire\Admin\Accounts\Settings\ChartOfAccounts::class)->name('settings.chart-of-accounts');
+    Route::get('/settings/fiscal-periods', App\Livewire\Admin\Accounts\Settings\FiscalPeriods::class)->name('settings.fiscal-periods');
 });
 
 // Customers

@@ -800,7 +800,7 @@ class Dashboard extends Component
         $yesterday = $today->copy()->subDay()->toDateString();
         $closing = \App\Models\DayClosing::latestFor($yesterday);
         if (! $closing || $closing->status === 'open') {
-            $alerts[] = ['title' => 'গতকালের হিসাব close হয়নি', 'text' => 'Reports › Daily report থেকে checklist দেখে close করুন', 'tone' => 'amber'];
+            $alerts[] = ['title' => 'গতকালের হিসাব বন্ধ করা হয়নি', 'text' => 'রিপোর্ট › দিনের হিসাব থেকে মিলিয়ে বন্ধ করুন', 'tone' => 'amber'];
         }
 
         // Cash counted short / over and not recorded.

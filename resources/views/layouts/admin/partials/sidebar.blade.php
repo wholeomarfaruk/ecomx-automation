@@ -435,106 +435,22 @@
                 </div>
                 @endif
 
-                @if (\App\Models\Setting::get('accounts_enabled', false, 'modules'))
-                @if ($canSee('accounts_cash_account.view', 'accounts_dashboard.view', 'accounts_expense.view', 'accounts_fixed_asset.view', 'accounts_loan.view', 'accounts_owner_equity.manage', 'accounts_payable.view', 'accounts_receivable.view', 'accounts_report.view', 'accounts_transaction.view', 'opening_balance.manage'))
-                @php
-                    $accountsActive = str_starts_with(Route::currentRouteName(), 'admin.accounts.');
-                @endphp
-                <div x-data="dropdown" x-init="open = {{ $accountsActive ? 'true' : 'false' }} && $store.sidebar.full" class="relative">
-                    <div @click="toggle('accounts')" x-data="tooltip" @mouseover="show = true"
-                        @mouseleave="show = false"
-                        class="flex justify-between text-gray-400 hover:text-gray-200 hover:bg-gray-800 items-center space-x-2 rounded-md p-2 cursor-pointer
-                        {{ $accountsActive ? 'text-gray-200 bg-gray-800' : '' }}"
-                        :class="{
-                            'justify-start': $store.sidebar.full,
-                            'sm:justify-center': !$store.sidebar.full
-                        }">
-                        <div class="relative flex items-center gap-2">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                            </svg>
-                            <h1 x-cloak :class="!$store.sidebar.full ? (show ? visibleClass : 'sm:hidden') : ''">
-                                Accounts
-                            </h1>
-                        </div>
-                        <svg x-cloak :class="$store.sidebar.full ? '' : 'sm:hidden'" xmlns="http://www.w3.org/2000/svg"
-                            class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd"
-                                d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                clip-rule="evenodd" />
-                        </svg>
-                    </div>
-                    <div x-cloak x-show="open"
-                        :class="$store.sidebar.full ? expandedClass : shrinkedClass" class="text-gray-400 space-y-3">
-                        @if ($canSee('accounts_dashboard.view'))
-                        <a href="{{ route('admin.accounts.dashboard') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ Route::currentRouteName() === 'admin.accounts.dashboard' ? 'text-gray-200' : '' }}">
-                            Dashboard
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_transaction.view'))
-                        <a href="{{ route('admin.accounts.transactions') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ Route::currentRouteName() === 'admin.accounts.transactions' ? 'text-gray-200' : '' }}">
-                            Transactions
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_cash_account.view'))
-                        <a href="{{ route('admin.accounts.cash-accounts.index') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.cash-accounts') ? 'text-gray-200' : '' }}">
-                            Cash &amp; Bank
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_receivable.view'))
-                        <a href="{{ route('admin.accounts.receivables.index') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.receivables') ? 'text-gray-200' : '' }}">
-                            Receivables
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_payable.view'))
-                        <a href="{{ route('admin.accounts.payables.index') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.payables') ? 'text-gray-200' : '' }}">
-                            Payables
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_loan.view'))
-                        <a href="{{ route('admin.accounts.loans.index') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.loans') ? 'text-gray-200' : '' }}">
-                            Loans
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_fixed_asset.view'))
-                        <a href="{{ route('admin.accounts.fixed-assets.index') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.fixed-assets') ? 'text-gray-200' : '' }}">
-                            Fixed Assets
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_owner_equity.manage'))
-                        <a href="{{ route('admin.accounts.owner-equity.index') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.owner-equity') ? 'text-gray-200' : '' }}">
-                            Owner
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_expense.view'))
-                        <a href="{{ route('admin.accounts.expenses.index') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.expenses') ? 'text-gray-200' : '' }}">
-                            Expenses
-                        </a>
-                        @endif
-                        @if ($canSee('accounts_report.view'))
-                        <a href="{{ route('admin.accounts.reports.index') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.reports') ? 'text-gray-200' : '' }}">
-                            Reports
-                        </a>
-                        @endif
-                        @if ($canSee('opening_balance.manage'))
-                        <a href="{{ route('admin.accounts.settings.opening-balance') }}"
-                            class="block hover:text-gray-200 cursor-pointer {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.settings') ? 'text-gray-200' : '' }}">
-                            Settings
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
+                {{-- Accounts opens the separate Accounts Panel, so it shows for that panel's users only. --}}
+                @if (\App\Models\Setting::get('accounts_enabled', false, 'modules') && auth()->user()?->hasPanel('accounts'))
+                <a href="{{ route('accounts.dashboard') }}" x-data="tooltip" @mouseover="show = true" @mouseleave="show = false"
+                    class="relative flex text-gray-400 hover:text-gray-200 hover:bg-gray-800 items-center space-x-2 rounded-md p-2 cursor-pointer
+                    {{ str_starts_with(Route::currentRouteName(), 'admin.accounts.') ? 'text-gray-200 bg-gray-800' : '' }}"
+                    :class="{
+                        'justify-start': $store.sidebar.full,
+                        'sm:justify-center': !$store.sidebar.full
+                    }">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                    <h1 x-cloak :class="!$store.sidebar.full ? (show ? visibleClass : 'sm:hidden') : ''">
+                        Accounts
+                    </h1>
+                </a>
                 @endif
 
                 @if (\App\Models\Setting::get('purchase_enabled', false, 'modules'))

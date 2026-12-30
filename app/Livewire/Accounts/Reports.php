@@ -105,6 +105,13 @@ class Reports extends Component
         }
     }
 
+    /** আগের দিন / পরের দিন — never past today. */
+    public function shiftDay(int $days): void
+    {
+        $this->date = $this->day()->addDays($days <=> 0)->min(CarbonImmutable::today())->toDateString();
+        $this->updated('date');
+    }
+
     public function updated(string $name): void
     {
         if (in_array($name, ['period', 'from', 'to', 'asOf', 'accountId', 'profileId'], true)) {
@@ -156,7 +163,7 @@ class Reports extends Component
 
     public function exportUrl(string $kind): string
     {
-        $q = http_build_query(array_filter([
+        $q = http_build_query($this->rep === 'daily' ? ['date' => $this->day()->toDateString()] : array_filter([
             'period' => $this->period, 'from' => $this->from, 'to' => $this->to, 'as_of' => $this->asOf,
             'account_id' => $this->accountId ?: null, 'profile_id' => $this->profileId ?: null,
         ]));
@@ -191,7 +198,7 @@ class Reports extends Component
         $this->validate(['dayNote' => 'nullable|string|max:2000']);
         try {
             app(DailyReport::class)->close($this->day(), $this->dayNote ?: null);
-            $this->dispatch('toast', type: 'success', message: $this->day()->format('d M') . ' closed — copy saved in the archive.');
+            $this->dispatch('toast', type: 'success', message: $this->day()->format('d M') . '-এর হিসাব বন্ধ হয়েছে, কপি সেভ আছে।');
         } catch (RuntimeException $e) {
             $this->dispatch('toast', type: 'warning', message: $e->getMessage());
         }
@@ -203,7 +210,7 @@ class Reports extends Component
         AccountsAccess::authorize('approve');
         try {
             app(DailyReport::class)->reopen($this->day());
-            $this->dispatch('toast', type: 'success', message: $this->day()->format('d M') . ' reopened — closing again saves a new version.');
+            $this->dispatch('toast', type: 'success', message: $this->day()->format('d M') . ' আবার খোলা হয়েছে। বন্ধ করলে নতুন কপি সেভ হবে।');
         } catch (RuntimeException $e) {
             $this->dispatch('toast', type: 'warning', message: $e->getMessage());
         }
@@ -325,6 +332,6 @@ class Reports extends Component
     {
         return view('livewire.accounts.reports', [
             'money' => fn ($v) => Bdt::money($v),
-        ])->layoutData(['active' => 'reports', 'heading' => 'Reports', 'crumb' => 'Accounts / Reports']);
+        ])->layoutData(['active' => 'reports', 'heading' => 'রিপোর্ট', 'crumb' => 'Accounts / Reports']);
     }
 }

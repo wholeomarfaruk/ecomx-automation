@@ -5,11 +5,15 @@ namespace App\Http\Controllers\Accounts;
 use App\Http\Controllers\Controller;
 use App\Models\DayClosing;
 use App\Models\ReportArchive;
+use App\Services\Accounts\DailyReport;
 use App\Services\Accounts\Reports;
 use App\Support\AccountsAccess;
+use App\Support\AccountsSettings;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Reports: print / PDF copy (the browser's "Save as PDF"), Excel (CSV
@@ -27,12 +31,32 @@ class ReportController extends Controller
     {
         AccountsAccess::authorize('reports');
         $keys = collect(Reports::GROUPS)->flatMap(fn ($items) => array_keys($items))->all();
-        abort_unless(in_array($key, $keys, true) && ! in_array($key, ['daily', 'saved'], true), 404);
+        abort_unless(in_array($key, $keys, true) && $key !== 'saved', 404);
+    }
+
+    /** The day asked for (today when missing or unreadable). */
+    protected function day(Request $request): CarbonImmutable
+    {
+        try {
+            return CarbonImmutable::parse($request->string('date')->value() ?: 'today')->startOfDay();
+        } catch (Throwable) {
+            return CarbonImmutable::today();
+        }
     }
 
     public function print(Request $request, string $key, Reports $reports)
     {
         $this->check($key);
+
+        if ($key === 'daily') {
+            $data = app(DailyReport::class)->data($this->day($request));
+
+            return view('accounts.reports.daily-print', [
+                'data' => $data, 'note' => $data['closing']?->note, 'version' => $data['closing']?->version ?? 1, 'auto' => false,
+                'status' => ($data['closed'] ? 'দিন বন্ধ করা হয়েছে' : 'দিন এখনো খোলা') . ' · Printed',
+                'autoprint' => $request->boolean('autoprint', true),
+            ]);
+        }
 
         return view('accounts.reports.print', ['r' => $reports->build($key, $this->filters($request)), 'autoprint' => $request->boolean('autoprint', true)]);
     }
@@ -40,6 +64,9 @@ class ReportController extends Controller
     public function export(Request $request, string $key, Reports $reports): StreamedResponse
     {
         $this->check($key);
+        if ($key === 'daily') {
+            return $this->exportDaily(app(DailyReport::class)->data($this->day($request)));
+        }
         $r = $reports->build($key, $this->filters($request));
         $name = str($r['title'])->slug() . '-' . now()->format('Ymd') . '.csv';
 
@@ -64,6 +91,40 @@ class ReportController extends Controller
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** The whole day in one sheet: summary, each account, then every line in and out. */
+    protected function exportDaily(array $d): StreamedResponse
+    {
+        $t = $d['tiles'];
+        $lines = [
+            ['দিনের হিসাব', $d['date']->format('d M Y'), AccountsSettings::businessName()],
+            [],
+            ['দিনের শুরুতে ছিল', round($d['rows']->sum('open'), 2)],
+            ['টাকা আসলো', round($t['in'][0], 2)],
+            ['টাকা গেলো', round($t['out'][0], 2)],
+            ['দিন শেষে আছে', round($d['rows']->sum('close'), 2)],
+            ['বিক্রি', round($t['sales'][0], 2), $t['sales'][1]],
+            ['নতুন বাকি', round($t['due'][0], 2), $t['due'][1]],
+            [],
+            ['কোথায় কত টাকা', 'শুরুতে', 'ঢুকলো', 'বের হলো', 'দিন শেষে'],
+            ...$d['rows']->map(fn ($r) => [$r['name'], $r['open'], round($r['in'], 2), round($r['out'], 2), $r['close']])->all(),
+        ];
+        foreach (['in' => 'টাকা আসলো', 'out' => 'টাকা গেলো'] as $k => $title) {
+            array_push($lines, [], [$title, 'বিবরণ', 'ভাউচার', 'কোথায়', 'টাকা']);
+            foreach ($d['moves'][$k] as $m) {
+                $lines[] = [$m['name'], $m['detail'], $m['ref'], $m['account'], $m['amount']];
+            }
+        }
+
+        return response()->streamDownload(function () use ($lines) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+            foreach ($lines as $l) {
+                fputcsv($out, $l);
+            }
+            fclose($out);
+        }, 'daily-statement-' . $d['date']->toDateString() . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function archive(ReportArchive $archive)

@@ -98,6 +98,12 @@
     <div class="{{ $label }} pt-[18px]">Operations</div>
     <a href="{{ $href('admin.purchase.orders') }}" class="{{ $item }}">Purchase</a>
     <a href="{{ $href('admin.inventory.stock') }}" class="{{ $item }}">Inventory</a>
+    @if ($hasAdmin)
+        <a href="{{ route('admin.accounts.reports.fees') }}" class="{{ $item }}">Fee report</a>
+        <a href="{{ route('admin.accounts.settings.opening-balance') }}" class="{{ $item }}">Opening balance</a>
+        <a href="{{ route('admin.accounts.settings.chart-of-accounts') }}" class="{{ $item }}">Chart of accounts</a>
+        <a href="{{ route('admin.accounts.settings.fiscal-periods') }}" class="{{ $item }}">Fiscal periods</a>
+    @endif
 
     @if ($hasAdmin)
         <a href="{{ route('admin.dashboard') }}" class="{{ $item }} mt-auto text-[13px] text-[#94a3b8]">
