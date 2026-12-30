@@ -1,4 +1,4 @@
-{{-- Daily report body (page, print and archive): শুরুতে + আসলো − গেলো = আছে,
+{{-- Daily report body (page, print and archive): opening + in − out = closing,
      then who it came from / went to, then each money account. `onPage` folds
      long lists with Alpine; the print / archive copy always shows every line. --}}
 @php
@@ -9,12 +9,12 @@
     $onPage = $onPage ?? false;
     $keep = 8;
     $flow = [
-        ['', 'দিনের শুরুতে ছিল', $rows->sum('open'), 'নগদ + ব্যাংক + বিকাশ', '#f9fafb', '#111827'],
-        ['+', 'টাকা আসলো', $t['in'][0], $t['in'][1], '#ecfdf5', '#047857'],
-        ['−', 'টাকা গেলো', $t['out'][0], $t['out'][1], '#fef2f2', '#b91c1c'],
-        ['=', $data['date']->isToday() ? 'এখন আছে' : 'দিন শেষে ছিল', $rows->sum('close'), 'নগদ + ব্যাংক + বিকাশ', '#eef2ff', '#312e81'],
+        ['', 'Opening balance', $rows->sum('open'), 'Cash + bank + mobile banking', '#f9fafb', '#111827'],
+        ['+', 'Money in', $t['in'][0], $t['in'][1], '#ecfdf5', '#047857'],
+        ['−', 'Money out', $t['out'][0], $t['out'][1], '#fef2f2', '#b91c1c'],
+        ['=', $data['date']->isToday() ? 'Balance now' : 'Closing balance', $rows->sum('close'), 'Cash + bank + mobile banking', '#eef2ff', '#312e81'],
     ];
-    $lists = ['in' => ['কোথা থেকে টাকা আসলো', '#047857', 'এই দিনে কোনো টাকা আসেনি।'], 'out' => ['কোথায় টাকা গেলো', '#b91c1c', 'এই দিনে কোনো টাকা খরচ হয়নি।']];
+    $lists = ['in' => ['Where money came from', '#047857', 'No money came in on this day.'], 'out' => ['Where money went', '#b91c1c', 'No money went out on this day.']];
 @endphp
 <div style="padding: 16px 20px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
     @foreach ($flow as [$sign, $label, $value, $sub, $bg, $color])
@@ -26,9 +26,9 @@
     @endforeach
 </div>
 <div style="padding: 12px 20px 16px; display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13.5px; color: #374151">
-    <span>বিক্রি <b>{{ $money($t['sales'][0]) }}</b> <span style="color: #6b7280">({{ $t['sales'][1] }})</span></span>
-    <span>নতুন বাকি <b style="color: #b45309">{{ $money($t['due'][0]) }}</b> <span style="color: #6b7280">({{ $t['due'][1] }})</span></span>
-    <span>স্টক @if ($t['stock'][0] !== null)<b>{{ $t['stock'][0] }}</b> @endif<span style="color: #6b7280">({{ $t['stock'][1] }})</span></span>
+    <span>Sales <b>{{ $money($t['sales'][0]) }}</b> <span style="color: #6b7280">({{ $t['sales'][1] }})</span></span>
+    <span>New credit sales <b style="color: #b45309">{{ $money($t['due'][0]) }}</b> <span style="color: #6b7280">({{ $t['due'][1] }})</span></span>
+    <span>Stock @if ($t['stock'][0] !== null)<b>{{ $t['stock'][0] }}</b> @endif<span style="color: #6b7280">({{ $t['stock'][1] }})</span></span>
 </div>
 
 <div style="display: flex; flex-wrap: wrap; border-top: 1px solid #f0f1f4">
@@ -47,24 +47,24 @@
                 <div style="border-top: 1px solid #f0f1f4; padding: 10px 0; font-size: 13px; color: #6b7280">{{ $empty }}</div>
             @endforelse
             @if ($onPage && $extra > 0)
-                <button type="button" x-on:click="all = ! all" style="border: 0; background: none; padding: 8px 0; font-size: 13px; font-weight: 600; color: #4338ca; cursor: pointer"><span x-text="all ? 'কম দেখুন' : 'আরও {{ $extra }}টা দেখুন'">আরও {{ $extra }}টা দেখুন</span></button>
+                <button type="button" x-on:click="all = ! all" style="border: 0; background: none; padding: 8px 0; font-size: 13px; font-weight: 600; color: #4338ca; cursor: pointer"><span x-text="all ? 'Show less' : 'Show {{ $extra }} more'">Show {{ $extra }} more</span></button>
             @endif
         </div>
     @endforeach
 </div>
 
 <div style="overflow-x: auto; border-top: 1px solid #f0f1f4">
-    <div style="padding: 14px 20px 8px; font-size: 13.5px; font-weight: 700; color: #374151">কোথায় কত টাকা আছে</div>
+    <div style="padding: 14px 20px 8px; font-size: 13.5px; font-weight: 700; color: #374151">Balance by account</div>
     <table style="width: 100%; border-collapse: collapse; min-width: 560px; font-size: 13.5px">
-        <thead><tr style="text-align: left; color: #6b7280; font-size: 12px; background: #f9fafb"><th style="padding: 10px 20px; font-weight: 600">অ্যাকাউন্ট</th><th style="padding: 10px 12px; text-align: right; font-weight: 600">শুরুতে</th><th style="padding: 10px 12px; text-align: right; font-weight: 600">ঢুকলো</th><th style="padding: 10px 12px; text-align: right; font-weight: 600">বের হলো</th><th style="padding: 10px 20px; text-align: right; font-weight: 600">দিন শেষে</th></tr></thead>
+        <thead><tr style="text-align: left; color: #6b7280; font-size: 12px; background: #f9fafb"><th style="padding: 10px 20px; font-weight: 600">Account</th><th style="padding: 10px 12px; text-align: right; font-weight: 600">Opening</th><th style="padding: 10px 12px; text-align: right; font-weight: 600">In</th><th style="padding: 10px 12px; text-align: right; font-weight: 600">Out</th><th style="padding: 10px 20px; text-align: right; font-weight: 600">Closing</th></tr></thead>
         <tbody>
             @foreach ($rows as $r)
                 <tr style="border-top: 1px solid #f0f1f4"><td style="padding: 9px 20px; font-weight: 600">{{ $r['name'] }}</td><td style="padding: 9px 12px; text-align: right">{{ $money($r['open']) }}</td><td style="padding: 9px 12px; text-align: right; color: #047857">{{ $m($r['in']) }}</td><td style="padding: 9px 12px; text-align: right; color: #b91c1c">{{ $m($r['out']) }}</td><td style="padding: 9px 20px; text-align: right; font-weight: 700">{{ $money($r['close']) }}</td></tr>
             @endforeach
-            <tr style="border-top: 2px solid #e5e7eb; background: #f9fafb; font-weight: 700"><td style="padding: 10px 20px">মোট</td><td style="padding: 10px 12px; text-align: right">{{ $money($rows->sum('open')) }}</td><td style="padding: 10px 12px; text-align: right; color: #047857">{{ $money($rows->sum('in')) }}</td><td style="padding: 10px 12px; text-align: right; color: #b91c1c">{{ $money($rows->sum('out')) }}</td><td style="padding: 10px 20px; text-align: right">{{ $money($rows->sum('close')) }}</td></tr>
+            <tr style="border-top: 2px solid #e5e7eb; background: #f9fafb; font-weight: 700"><td style="padding: 10px 20px">Total</td><td style="padding: 10px 12px; text-align: right">{{ $money($rows->sum('open')) }}</td><td style="padding: 10px 12px; text-align: right; color: #047857">{{ $money($rows->sum('in')) }}</td><td style="padding: 10px 12px; text-align: right; color: #b91c1c">{{ $money($rows->sum('out')) }}</td><td style="padding: 10px 20px; text-align: right">{{ $money($rows->sum('close')) }}</td></tr>
         </tbody>
     </table>
 </div>
 @if ($data['transfer'] > 0)
-    <div style="padding: 8px 20px 0; font-size: 12px; color: #6b7280">এর মধ্যে {{ $money($data['transfer']) }} শুধু নিজেদের এক অ্যাকাউন্ট থেকে আরেকটায় গেছে, তাই টেবিলের "ঢুকলো / বের হলো" উপরের অঙ্কের চেয়ে বেশি।</div>
+    <div style="padding: 8px 20px 0; font-size: 12px; color: #6b7280">{{ $money($data['transfer']) }} only moved between your own accounts, so In and Out in this table are higher than the figures above.</div>
 @endif

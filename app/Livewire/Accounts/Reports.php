@@ -110,7 +110,7 @@ class Reports extends Component
         }
     }
 
-    /** আগের দিন / পরের দিন — never past today. */
+    /** Previous / next day — never past today. */
     public function shiftDay(int $days): void
     {
         $this->date = $this->day()->addDays($days <=> 0)->min(CarbonImmutable::today())->toDateString();
@@ -142,7 +142,7 @@ class Reports extends Component
         } catch (Throwable $e) {
             report($e);
 
-            return ['title' => Engine::title($this->rep), 'period' => '', 'columns' => [], 'rows' => [], 'note' => 'Report তৈরি করা যায়নি: ' . $e->getMessage()];
+            return ['title' => Engine::title($this->rep), 'period' => '', 'columns' => [], 'rows' => [], 'note' => 'Could not build this report: ' . $e->getMessage()];
         }
     }
 
@@ -204,7 +204,7 @@ class Reports extends Component
         $this->validate(['dayNote' => 'nullable|string|max:2000']);
         try {
             app(DailyReport::class)->close($this->day(), $this->dayNote ?: null);
-            $this->dispatch('toast', type: 'success', message: $this->day()->format('d M') . '-এর হিসাব বন্ধ হয়েছে, কপি সেভ আছে।');
+            $this->dispatch('toast', type: 'success', message: $this->day()->format('d M') . ' closed. A copy is saved.');
         } catch (RuntimeException $e) {
             $this->dispatch('toast', type: 'warning', message: $e->getMessage());
         }
@@ -216,7 +216,7 @@ class Reports extends Component
         AccountsAccess::authorize('approve');
         try {
             app(DailyReport::class)->reopen($this->day());
-            $this->dispatch('toast', type: 'success', message: $this->day()->format('d M') . ' আবার খোলা হয়েছে। বন্ধ করলে নতুন কপি সেভ হবে।');
+            $this->dispatch('toast', type: 'success', message: $this->day()->format('d M') . ' reopened. Closing it again saves a new copy.');
         } catch (RuntimeException $e) {
             $this->dispatch('toast', type: 'warning', message: $e->getMessage());
         }
@@ -227,9 +227,9 @@ class Reports extends Component
     {
         AccountsAccess::authorize('reports');
         $text = app(DailyReport::class)->summaryText($this->daily) . ($this->dayNote ? ' · Note: ' . $this->dayNote : '');
-        $sent = app(ReportDelivery::class)->send('owners', ['sms', 'email'], 'দিনের হিসাব · ' . $this->day()->format('d M Y'), $text, $this->closing?->pdf_path);
+        $sent = app(ReportDelivery::class)->send('owners', ['sms', 'email'], 'Daily report · ' . $this->day()->format('d M Y'), $text, $this->closing?->pdf_path);
         $total = array_sum($sent);
-        $this->dispatch('toast', type: $total ? 'success' : 'warning', message: $total ? "Owners-কে পাঠানো হয়েছে (SMS {$sent['sms']}, email {$sent['email']})." : 'কাউকে পাঠানো যায়নি — owner profile-এ phone / email দিন।');
+        $this->dispatch('toast', type: $total ? 'success' : 'warning', message: $total ? "Sent to owners (SMS {$sent['sms']}, email {$sent['email']})." : 'Nobody could be reached. Add a phone or email to the owner profiles.');
     }
 
     /* ---------------- saved reports ---------------- */
@@ -295,7 +295,7 @@ class Reports extends Component
 
         $this->saving = false;
         unset($this->saved);
-        $this->dispatch('toast', type: 'success', message: 'Report saved' . ($this->save['schedule'] !== 'none' ? ' · ' . SavedReport::SCHEDULES[$this->save['schedule']] . ' চলবে' : '') . '.');
+        $this->dispatch('toast', type: 'success', message: 'Report saved' . ($this->save['schedule'] !== 'none' ? ' · runs ' . lcfirst(SavedReport::SCHEDULES[$this->save['schedule']]) : '') . '.');
     }
 
     public function openSaved(int $id): void
@@ -339,6 +339,6 @@ class Reports extends Component
     {
         return view('livewire.accounts.reports', [
             'money' => fn ($v) => Bdt::money($v),
-        ])->layoutData(['active' => 'reports', 'heading' => 'রিপোর্ট', 'crumb' => 'Accounts / Reports']);
+        ])->layoutData(['active' => 'reports', 'heading' => 'Reports', 'crumb' => 'Accounts / Reports']);
     }
 }

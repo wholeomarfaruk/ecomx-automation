@@ -34,39 +34,39 @@ use Illuminate\Support\Facades\DB;
  */
 class Reports
 {
-    /** group → key → [title (print / Excel / saved copies), সহজ নাম, এক লাইনে কী আছে]. */
+    /** group → key → [title, what it shows in one line]. */
     public const GROUPS = [
-        'প্রতিদিনের হিসাব' => [
-            'daily' => ['Daily report', 'দিনের হিসাব', 'আজ কত আসলো, কত গেলো, হাতে কত আছে'],
-            'cash' => ['Cash book', 'নগদ খাতা', 'নগদ টাকার প্রতিটা লেনদেন'],
-            'bank' => ['Bank book', 'ব্যাংক / বিকাশ খাতা', 'ব্যাংক ও মোবাইল ব্যাংকিং-এর লেনদেন'],
+        'Daily' => [
+            'daily' => ['Daily report', 'Money in, money out and what is left today'],
+            'cash' => ['Cash book', 'Every cash transaction'],
+            'bank' => ['Bank book', 'Bank and mobile banking transactions'],
         ],
-        'লাভ ও বিক্রি' => [
-            'pl' => ['Profit & Loss', 'লাভ-ক্ষতি', 'বিক্রি আর খরচ মিলিয়ে কত লাভ হলো'],
-            'sales' => ['Sales report', 'বিক্রির হিসাব', 'POS, Website, Messenger: কোথা থেকে কত বিক্রি, কত লাভ'],
-            'exp' => ['Expense by category', 'খরচের হিসাব', 'কোন খাতে কত খরচ হলো'],
-            'stock' => ['Stock valuation', 'স্টকের দাম', 'গুদামে কত টাকার মাল আছে'],
+        'Profit & sales' => [
+            'pl' => ['Profit & Loss', 'Sales minus costs: how much you made'],
+            'sales' => ['Sales report', 'Sales and profit by POS, website, Messenger and more'],
+            'exp' => ['Expense by category', 'Where the money was spent'],
+            'stock' => ['Stock valuation', 'What the stock in hand is worth'],
         ],
-        'পাওনা ও দেনা' => [
-            'aging' => ['Receivable aging', 'কাস্টমারের কাছে পাওনা', 'কে কত দেবে, কতদিন ধরে বাকি'],
-            'payaging' => ['Payable aging', 'সাপ্লায়ারের দেনা', 'কাকে কত দিতে হবে'],
-            'party' => ['Party ledger', 'একজনের পুরো খাতা', 'এক কাস্টমার / সাপ্লায়ারের সব লেনদেন'],
-            'loan' => ['Loan & EMI schedule', 'লোন ও কিস্তি', 'কোন কিস্তি কবে'],
+        'Receivable & payable' => [
+            'aging' => ['Receivable aging', 'Who owes you, how much and for how long'],
+            'payaging' => ['Payable aging', 'Who you owe and how much'],
+            'party' => ['Party ledger', 'All transactions of one customer or supplier'],
+            'loan' => ['Loan & EMI schedule', 'Which installment is due when'],
         ],
         self::MORE => [
-            'bs' => ['Balance Sheet', 'সম্পদ ও দায়', 'ব্যবসার মোট সম্পদ আর মোট দেনা'],
-            'cf' => ['Cash flow', 'টাকার আসা-যাওয়া', 'কোন কাজে টাকা আসলো, কোথায় গেলো'],
-            'day' => ['Day book', 'সব লেনদেনের খাতা', 'সময় ধরে প্রতিটা এন্ট্রি'],
-            'tb' => ['Trial Balance', 'রেওয়ামিল', 'সব খাতার ডেবিট-ক্রেডিট মিলানো'],
-            'payroll' => ['Payroll summary', 'বেতনের হিসাব', 'মাসে কত বেতন, কত বাকি'],
-            'saved' => ['Saved reports', 'সেভ করা রিপোর্ট', 'নিজে থেকে চলা রিপোর্ট আর পুরনো কপি'],
+            'bs' => ['Balance Sheet', 'Everything the business owns and owes'],
+            'cf' => ['Cash flow', 'Where cash came from and where it went'],
+            'day' => ['Day book', 'Every entry in date order'],
+            'tb' => ['Trial Balance', 'Debit and credit totals of every account'],
+            'payroll' => ['Payroll summary', 'Salaries for the month and what is unpaid'],
+            'saved' => ['Saved reports', 'Scheduled reports and past copies'],
         ],
     ];
 
     /** The group the page keeps folded: mostly for the accountant. */
-    public const MORE = 'আরও রিপোর্ট';
+    public const MORE = 'More reports';
 
-    public const PERIODS = ['month' => 'এই মাস', 'last_month' => 'গত মাস', 'year' => 'এই বছর (জুলাই–জুন)', 'custom' => 'তারিখ বেছে নিন'];
+    public const PERIODS = ['month' => 'This month', 'last_month' => 'Last month', 'year' => 'This year (Jul–Jun)', 'custom' => 'Custom dates'];
 
     /** Reports that are "as of" a date rather than a period. */
     public const AS_OF = ['bs', 'tb', 'stock', 'aging', 'payaging', 'loan'];
@@ -86,16 +86,16 @@ class Reports
         return 'Report';
     }
 
-    /** @return array{0: string, 1: string} the everyday name and one-line explanation */
+    /** @return array{0: string, 1: string} the title and one-line explanation */
     public static function plain(string $key): array
     {
         foreach (self::GROUPS as $items) {
             if (isset($items[$key])) {
-                return [$items[$key][1], $items[$key][2]];
+                return $items[$key];
             }
         }
 
-        return ['রিপোর্ট', ''];
+        return ['Report', ''];
     }
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable} */
@@ -225,7 +225,7 @@ class Reports
 
     protected function plLines(Collection $sums): array
     {
-        $out = ['sales' => 0, 'returns' => 0, 'discounts' => 0, 'rebates' => 0, 'cogs' => 0, 'finance' => 0, 'other' => [], 'exp' => []];
+        $out = ['sales' => 0, 'returns' => 0, 'discounts' => 0, 'rebates' => 0, 'cogs' => 0, 'other' => [], 'exp' => [], 'other_exp' => []];
 
         foreach ($this->accounts() as $a) {
             $v = $this->bal($sums, $a);
@@ -247,8 +247,9 @@ class Reports
             } elseif ($type === 'expense') {
                 match (true) {
                     $a->subtype === 'cogs' || $root === '5000' => $out['cogs'] += $v,
-                    $a->code === '5400' => $out['finance'] += $v,
-                    default => $out['exp'][$a->name] = ($out['exp'][$a->name] ?? 0) + $v,
+                    // The categories under "Expenses" (5100); interest, charges, depreciation … are "Other expenses".
+                    $root === '5100' && $a->code !== '5100' => $out['exp'][$a->name] = ($out['exp'][$a->name] ?? 0) + $v,
+                    default => $out['other_exp'][$a->code === '5100' ? 'General' : $a->name] = ($out['other_exp'][$a->code === '5100' ? 'General' : $a->name] ?? 0) + $v,
                 };
             }
         }
@@ -256,7 +257,7 @@ class Reports
         $out['net_sales'] = $out['sales'] - $out['returns'] - $out['discounts'] - $out['rebates'];
         $out['gross'] = $out['net_sales'] - $out['cogs'];
         $out['other_total'] = array_sum($out['other']);
-        $out['exp_total'] = array_sum($out['exp']) + $out['finance'];
+        $out['exp_total'] = array_sum($out['exp']) + array_sum($out['other_exp']);
         $out['net'] = $out['gross'] + $out['other_total'] - $out['exp_total'];
 
         return $out;
@@ -267,52 +268,91 @@ class Reports
         return $this->plLines($this->sums($from, $to));
     }
 
+    /**
+     * Opening stock + purchases − closing stock, which is the cost of what was
+     * sold ($cogs), so the profit is the same either way. Purchases are the rest
+     * of the stock ledger's movement: bills less purchase returns, plus anything
+     * booked straight to cost. Lost stock and opening entries are kept apart.
+     */
+    protected function trading(CarbonImmutable $from, CarbonImmutable $to, float $cogs): array
+    {
+        $stockIds = $this->accounts()->filter(fn ($a) => $this->root($a) === '1200')->keys()->all();
+        $notBought = $this->accounts()->filter(fn ($a) => $a->code === '5910' || $a->type->value === 'equity')->keys()->all();
+        $stock = fn () => DB::table('journal_entry_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
+            ->where('e.status', JournalEntryStatus::POSTED->value)->whereIn('l.account_id', $stockIds ?: [0]);
+
+        $sum = $stock()->where('e.entry_date', '<=', $to->toDateString())
+            ->selectRaw('SUM(CASE WHEN e.entry_date < ? THEN l.debit - l.credit ELSE 0 END) as opening, SUM(l.debit - l.credit) as closing', [$from->toDateString()])->first();
+        $adjust = (float) $stock()->whereBetween('e.entry_date', [$from->toDateString(), $to->toDateString()])
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('journal_entry_lines as x')->whereColumn('x.journal_entry_id', 'e.id')->whereIn('x.account_id', $notBought ?: [0]))
+            ->sum(DB::raw('l.debit - l.credit'));
+        $opening = (float) $sum->opening;
+        $closing = (float) $sum->closing;
+
+        return ['opening' => $opening, 'purchases' => round($cogs + $closing - $opening - $adjust, 2), 'adjust' => $adjust, 'closing' => $closing];
+    }
+
     protected function pl(CarbonImmutable $from, CarbonImmutable $to): array
     {
         [$pf, $pt] = self::previous($from, $to);
         $c = $this->plLines($this->sums($from, $to));
         $p = $this->plLines($this->sums($pf, $pt));
+        $ct = $this->trading($from, $to, $c['cogs']);
+        $ptr = $this->trading($pf, $pt, $p['cogs']);
         $ns = $c['net_sales'] ?: null;
         $pct = fn ($v) => $ns ? round($v / $ns * 100, 1) : null;
         $L = fn ($label, $cv, $pv, $kind = 'line', $neg = false) => self::row($kind, [$label, $neg ? -$cv : $cv, $neg ? -$pv : $pv, $kind === 'head' ? null : $pct($cv)]);
 
-        $rows = [self::row('head', ['আয় · Income', null, null, null]), $L('Sales', $c['sales'], $p['sales'])];
+        $rows = [self::row('head', ['Income', null, null, null]), $L('Sales revenue', $c['sales'], $p['sales'])];
         foreach (['returns' => 'Less: returns', 'discounts' => 'Less: discounts', 'rebates' => 'Less: rebates'] as $k => $label) {
             if ($c[$k] || $p[$k]) {
                 $rows[] = $L($label, $c[$k], $p[$k], 'line', true);
             }
         }
-        $rows[] = $L('Net sales', $c['net_sales'], $p['net_sales'], 'total');
-        $rows[] = $L('Cost of goods sold (avg cost)', $c['cogs'], $p['cogs'], 'line', true);
+        $rows[] = $L('Net sales revenue', $c['net_sales'], $p['net_sales'], 'total');
+        $rows[] = self::row('head', ['Purchases', null, null, null]);
+        $rows[] = self::row('line', ['Opening stock', $ct['opening'], $ptr['opening'], null]);
+        $rows[] = self::row('line', ['Add: purchases', $ct['purchases'], $ptr['purchases'], null]);
+        if (abs($ct['adjust']) >= 0.005 || abs($ptr['adjust']) >= 0.005) {
+            $rows[] = self::row('line', ['Stock lost / adjusted', $ct['adjust'], $ptr['adjust'], null]);
+        }
+        $rows[] = self::row('line', ['Less: closing stock', -$ct['closing'], -$ptr['closing'], null]);
+        $rows[] = $L('Purchase cost of items sold', $c['cogs'], $p['cogs'], 'total');
         $rows[] = $L('Gross profit', $c['gross'], $p['gross'], 'total');
         if ($c['other'] || $p['other']) {
-            $rows[] = self::row('head', ['অন্যান্য আয় · Other income', null, null, null]);
+            $rows[] = self::row('head', ['Other income', null, null, null]);
             foreach (array_unique([...array_keys($c['other']), ...array_keys($p['other'])]) as $n) {
                 $rows[] = $L($n, $c['other'][$n] ?? 0, $p['other'][$n] ?? 0);
             }
         }
-        $rows[] = self::row('head', ['খরচ · Operating expenses', null, null, null]);
+        $rows[] = self::row('head', ['Expenses', null, null, null]);
         $names = array_unique([...array_keys($c['exp']), ...array_keys($p['exp'])]);
         usort($names, fn ($x, $y) => ($c['exp'][$y] ?? 0) <=> ($c['exp'][$x] ?? 0));
         foreach ($names as $n) {
             $rows[] = $L($n, $c['exp'][$n] ?? 0, $p['exp'][$n] ?? 0);
         }
-        $rows[] = $L('Finance cost (interest)', $c['finance'], $p['finance']);
+        $rows[] = $L('Other expenses', array_sum($c['other_exp']), array_sum($p['other_exp']));
         $rows[] = $L('Total expenses', $c['exp_total'], $p['exp_total'], 'total');
-        $rows[] = $L('নিট লাভ · Net profit', $c['net'], $p['net'], 'net');
+        $rows[] = $L('Net profit', $c['net'], $p['net'], 'net');
 
         $margin = $ns ? round($c['gross'] / $ns * 100, 1) : 0;
+        arsort($c['other_exp']);
+        $notes = [
+            $c['other_exp'] ? 'Other expenses: ' . collect($c['other_exp'])->map(fn ($v, $n) => $n . ' ' . \App\Support\Bdt::money($v))->implode(', ') . '.' : null,
+            $ct['closing'] < -0.005 ? 'Closing stock is below zero: more was sold than was entered as purchased. Post the missing purchase bills.' : null,
+            $to->isSameDay(CarbonImmutable::today()) && $to->day < $to->daysInMonth ? 'Salaries and depreciation for ' . $to->format('F') . ' are added after the month-end payroll and depreciation runs.' : null,
+        ];
 
         return [
             'period' => self::label($from, $to) . ' · compared with ' . self::label($pf, $pt),
             'columns' => [['Particulars', 'text'], [self::label($from, $to), 'money'], [self::label($pf, $pt), 'money'], ['% of sales', 'pct']],
             'rows' => $rows,
             'tiles' => [
-                ['Net sales', $c['net_sales'], null, null],
+                ['Net sales revenue', $c['net_sales'], null, null],
                 ['Gross profit', $c['gross'], "{$margin}% margin", null],
                 ['Net profit', $c['net'], ($ns ? round($c['net'] / $ns * 100, 1) : 0) . '% of sales', $c['net'] >= 0 ? 'green' : 'red'],
             ],
-            'note' => $to->isSameDay(CarbonImmutable::today()) && $to->day < $to->daysInMonth ? $to->format('F') . '-এর বেতন আর অবচয় মাস শেষে payroll ও depreciation run-এর পরে যোগ হবে।' : null,
+            'note' => implode(' ', array_filter($notes)) ?: null,
         ];
     }
 
@@ -383,7 +423,7 @@ class Reports
         }
         $left[] = self::row('head', ['Fixed assets', null]);
         $left[] = self::row('line', ['Cost ' . \App\Support\Bdt::money($fixedCost) . ' − depreciation ' . \App\Support\Bdt::money($accum), $fixedBook]);
-        $left[] = self::row('total', ['মোট সম্পদ · Total assets', $totalA]);
+        $left[] = self::row('total', ['Total assets', $totalA]);
 
         $right = [self::row('head', ['Liabilities', null])];
         foreach ($L as $n => $v) {
@@ -403,13 +443,13 @@ class Reports
             $right[] = self::row('line', [$n, $v]);
         }
         $right[] = self::row('total', ['Total equity', $totalE]);
-        $right[] = self::row('total', ['মোট দায় ও মালিকানা', $totalL + $totalE]);
+        $right[] = self::row('total', ['Total liabilities & equity', $totalL + $totalE]);
 
         $diff = round($totalA - $totalL - $totalE, 2);
 
         return [
             'columns' => [['Particulars', 'text'], ['Amount', 'money']],
-            'split' => ['সম্পদ · Assets' => $left, 'দায় ও মালিকানা · Liabilities & Equity' => $right],
+            'split' => ['Assets' => $left, 'Liabilities & Equity' => $right],
             'rows' => [...$left, ...$right],
             'check' => ['ok' => abs($diff) < 1, 'assets' => $totalA, 'liabilities' => $totalL, 'equity' => $totalE, 'diff' => $diff],
         ];
@@ -497,7 +537,7 @@ class Reports
         return [
             'columns' => [['Particulars', 'text'], ['Amount', 'money']], 'rows' => $rows,
             'tiles' => [['Opening', $opening, null, null], ['Net change', $net, null, $net >= 0 ? 'green' : 'red'], ['Closing', $opening + $net, null, null]],
-            'note' => 'Cash & bank, MFS আর courier-এর কাছে থাকা COD মিলিয়ে। এক account থেকে আরেক account-এ transfer বাদ।',
+            'note' => 'Includes cash, bank, mobile banking and COD held by couriers. Transfers between your own accounts are left out.',
         ];
     }
 
@@ -516,7 +556,7 @@ class Reports
         $accountId = $accountId && collect($options)->contains('id', $accountId) ? $accountId : ($options[0]['id'] ?? 0);
         $acc = $this->accounts()[$accountId] ?? null;
         if (! $acc) {
-            return ['columns' => [], 'rows' => [], 'note' => 'কোনো account নেই।'];
+            return ['columns' => [], 'rows' => [], 'note' => 'No accounts found.'];
         }
 
         $opening = $this->bal($this->sums(null, $from->subDay()), $acc);
@@ -540,7 +580,7 @@ class Reports
             'title' => ($key === 'cash' ? 'Cash book · ' : 'Bank book · ') . $acc->name,
             'columns' => [['Date', 'text'], ['Voucher', 'ref'], ['Particulars', 'text'], ['Receipt', 'money'], ['Payment', 'money'], ['Balance', 'money']],
             'rows' => $rows, 'accountOptions' => $options, 'accountId' => $accountId,
-            'note' => 'Account বদলাতে Period-এর পাশে account বেছে নিন।',
+            'note' => 'To see another account, pick it next to the period.',
         ];
     }
 
@@ -560,7 +600,7 @@ class Reports
     {
         $p = $profileId ? MasterProfile::find($profileId) : null;
         if (! $p) {
-            return ['columns' => [], 'rows' => [], 'needsProfile' => true, 'note' => 'যেকোনো customer, supplier, lender-এর পুরো খাতা — উপরে profile বেছে নিন।'];
+            return ['columns' => [], 'rows' => [], 'needsProfile' => true, 'note' => 'Pick a customer, supplier or lender above to see their full ledger.'];
         }
 
         $s = app(ProfileLedger::class)->statement($p, $from->toDateString(), $to->toDateString());
@@ -573,7 +613,7 @@ class Reports
         return [
             'title' => 'Party ledger · ' . $p->display_name, 'profileId' => $p->id, 'profileName' => $p->display_name,
             'columns' => [['Date', 'text'], ['Voucher', 'ref'], ['Particulars', 'text'], ['Debit', 'money'], ['Credit', 'money'], ['Balance', 'money']], 'rows' => $rows,
-            'note' => 'Balance + মানে সে আমাদের কাছে পাবে না, আমরা পাবো (Dr); − মানে আমরা দেবো (Cr)।',
+            'note' => 'A + balance means they owe us (Dr); − means we owe them (Cr).',
         ];
     }
 
@@ -582,7 +622,7 @@ class Reports
     /** Where a sale came from → its name. "other" = sales vouchers written by hand, without an order. */
     public static function saleTypes(): array
     {
-        return collect(OrderSource::cases())->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all() + ['other' => 'অর্ডার ছাড়া (হাতে লেখা)'];
+        return collect(OrderSource::cases())->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all() + ['other' => 'Without order (manual)'];
     }
 
     /**
@@ -659,14 +699,14 @@ class Reports
         ], [3 => 'red']);
         $head = fn (string $label) => self::row('head', [$label, null, null, null, null, null, null, null]);
 
-        $rows = [$head('কোথা থেকে বিক্রি · By type')];
+        $rows = [$head('By type')];
         foreach (array_intersect_key($types, $byType) as $k => $label) {
             $rows[] = $line('line', $label, $byType[$k], true);
         }
         if (! $byType) {
-            $rows[] = self::row('line', ['এই সময়ে খাতায় কোনো বিক্রি ওঠেনি', null, null, null, null, null, null, null]);
+            $rows[] = self::row('line', ['No posted sales in this period', null, null, null, null, null, null, null]);
         }
-        $rows[] = $line('total', 'মোট · Total', $tot, true);
+        $rows[] = $line('total', 'Total', $tot, true);
 
         // Sold but not posted: no posted sale entry, whatever its date.
         $waiting = DB::table('orders as o')
@@ -685,11 +725,11 @@ class Reports
         $waitN = array_sum(array_column($wait, 0));
         $waitAmt = array_sum(array_column($wait, 1));
         if ($wait) {
-            $rows[] = $head('অর্ডার হয়েছে, খাতায় এখনো ওঠেনি (উপরের মোটে নেই)');
+            $rows[] = $head('Ordered, not posted yet (not in the total above)');
             foreach (array_intersect_key($types, $wait) as $k => $label) {
                 $rows[] = self::row('line', [$label, $wait[$k][0], null, null, $wait[$k][1], null, null, null], [4 => 'amber']);
             }
-            $rows[] = self::row('total', ['মোট বাকি', $waitN, null, null, $waitAmt, null, null, null], [4 => 'amber']);
+            $rows[] = self::row('total', ['Total not posted', $waitN, null, null, $waitAmt, null, null, null], [4 => 'amber']);
         }
 
         // A long period reads better by month.
@@ -697,7 +737,7 @@ class Reports
         $slot = $monthly ? "DATE_FORMAT(e.entry_date, '%Y-%m-01')" : 'e.entry_date';
         $byDay = $books()->selectRaw("{$slot} as d")->groupByRaw($slot)->orderByRaw($slot)->get();
         if ($byDay->isNotEmpty()) {
-            $rows[] = $head($monthly ? 'মাস অনুযায়ী · By month' : 'দিন অনুযায়ী · By day');
+            $rows[] = $head($monthly ? 'By month' : 'By day');
             foreach ($byDay as $d) {
                 $rows[] = $line('line', CarbonImmutable::parse($d->d)->format($monthly ? 'F Y' : 'D, d M'), $add($zero, $d));
             }
@@ -709,7 +749,7 @@ class Reports
             ->when($type, $ofType)
             ->groupBy('i.product_name')->selectRaw('i.product_name, SUM(i.quantity) as q, SUM(i.total_amount) as amt')->orderByDesc('amt')->limit(10)->get();
         if ($top->isNotEmpty()) {
-            $rows[] = $head('সবচেয়ে বেশি বিক্রি · Top products (পিস)');
+            $rows[] = $head('Top products (pieces)');
             foreach ($top as $t) {
                 $rows[] = self::row('line', [$t->product_name, (float) $t->q, (float) $t->amt, null, null, null, null, null]);
             }
@@ -718,20 +758,20 @@ class Reports
         $profit = $net - $tot['cost'];
         $n = (int) $tot['orders'];
         $tiles = [
-            ['নিট বিক্রি · Net sales', $net, $n . ' orders' . ($n ? ' · গড়ে ' . \App\Support\Bdt::money($net / $n) : ''), 'green'],
-            ['মোট লাভ · Gross profit', $profit, $net > 0 ? round($profit / $net * 100, 1) . '% margin' : null, $profit < 0 ? 'red' : null],
-            ['ছাড় + ফেরত', $tot['less'], null, 'red'],
+            ['Net sales', $net, $n . ' ' . \Illuminate\Support\Str::plural('order', $n) . ($n ? ' · avg ' . \App\Support\Bdt::money($net / $n) : ''), 'green'],
+            ['Gross profit', $profit, $net > 0 ? round($profit / $net * 100, 1) . '% margin' : null, $profit < 0 ? 'red' : null],
+            ['Discounts & returns', $tot['less'], null, 'red'],
         ];
         if ($waitN) {
-            $tiles[] = ['খাতায় ওঠেনি', $waitAmt, $waitN . ' orders', 'amber'];
+            $tiles[] = ['Not posted yet', $waitAmt, $waitN . ' ' . \Illuminate\Support\Str::plural('order', $waitN), 'amber'];
         }
 
         return [
             'period' => self::label($from, $to) . ($type ? ' · ' . $types[$type] : ''),
-            'columns' => [['বিবরণ', 'text'], ['অর্ডার', 'num'], ['বিক্রি', 'money'], ['ছাড় + ফেরত', 'money'], ['নিট বিক্রি', 'money'], ['মালের দাম', 'money'], ['লাভ', 'money'], ['ভাগ', 'pct']],
+            'columns' => [['Particulars', 'text'], ['Orders', 'num'], ['Sales', 'money'], ['Discounts & returns', 'money'], ['Net sales', 'money'], ['Cost', 'money'], ['Profit', 'money'], ['Share', 'pct']],
             'rows' => $rows, 'tiles' => $tiles,
-            'note' => 'বিক্রি, ফেরত ও লাভ খাতা থেকে নেওয়া, লাভ-ক্ষতি রিপোর্টের সাথে মিলবে; ডেলিভারি চার্জ বিক্রির মধ্যে আছে।'
-                . ($waitN ? ' অর্ডার Delivered হয়ে post হলে তবেই খাতায় ওঠে। POS-এর বিক্রি Confirmed অবস্থায় থাকে, তাই post না হওয়া পর্যন্ত আলাদা দেখানো হয়।' : ''),
+            'note' => 'Sales, returns and profit come from posted entries and match the Profit & Loss report. Sales include delivery charges.'
+                . ($waitN ? ' An order is posted only after it is delivered. POS sales stay Confirmed, so they are listed separately until they are posted.' : ''),
         ];
     }
 
@@ -805,27 +845,27 @@ class Reports
         $until = CarbonImmutable::today()->addMonths(12)->toDateString();
         $items = LoanRepaymentSchedule::with('loan:id,name,master_profile_id,installments,status')->where('status', '!=', 'paid')->where('due_date', '<=', $until)
             ->whereHas('loan', fn ($q) => $q->where('status', 'active'))->get()
-            ->map(fn ($s) => ['due' => $s->due_date, 'party' => $s->loan->name, 'plan' => 'Loan', 'no' => ($s->installment_no ?? '') . ($s->loan->installments ? '/' . $s->loan->installments : ''), 'dir' => 'দিবো', 'amount' => round($s->payable() - (float) $s->paid_amount, 2)])
+            ->map(fn ($s) => ['due' => $s->due_date, 'party' => $s->loan->name, 'plan' => 'Loan', 'no' => ($s->installment_no ?? '') . ($s->loan->installments ? '/' . $s->loan->installments : ''), 'dir' => 'Pay', 'amount' => round($s->payable() - (float) $s->paid_amount, 2)])
             ->concat(Installment::with('plan.profile:id,display_name')->where('status', '!=', 'paid')->where('due_date', '<=', $until)
                 ->whereHas('plan', fn ($q) => $q->where('status', 'active'))->get()
                 ->map(fn ($k) => ['due' => $k->due_date, 'party' => $k->plan->profile?->display_name ?? '—', 'plan' => $k->plan->role === 'customer' ? 'Kisti sale' : 'Supplier kisti',
-                    'no' => "{$k->no}/{$k->plan->count}", 'dir' => $k->plan->role === 'customer' ? 'পাবো' : 'দিবো', 'amount' => round((float) $k->adjusted_amount - (float) $k->paid_amount, 2)]))
+                    'no' => "{$k->no}/{$k->plan->count}", 'dir' => $k->plan->role === 'customer' ? 'Receive' : 'Pay', 'amount' => round((float) $k->adjusted_amount - (float) $k->paid_amount, 2)]))
             ->sortBy(fn ($r) => $r['due']->timestamp)->values();
 
         $rows = [];
         foreach ($items->groupBy(fn ($r) => $r['due']->format('Y-m')) as $m => $g) {
             $rows[] = self::row('head', [CarbonImmutable::parse("{$m}-01")->format('F Y'), null, null, null, null, null]);
             foreach ($g as $r) {
-                $rows[] = self::row('line', [$r['due']->format('d M'), $r['party'], $r['plan'], $r['no'], $r['dir'], $r['amount']], [5 => $r['dir'] === 'দিবো' ? 'red' : 'green']);
+                $rows[] = self::row('line', [$r['due']->format('d M'), $r['party'], $r['plan'], $r['no'], $r['dir'], $r['amount']], [5 => $r['dir'] === 'Pay' ? 'red' : 'green']);
             }
         }
-        $pay = (float) $items->where('dir', 'দিবো')->sum('amount');
-        $get = (float) $items->where('dir', 'পাবো')->sum('amount');
+        $pay = (float) $items->where('dir', 'Pay')->sum('amount');
+        $get = (float) $items->where('dir', 'Receive')->sum('amount');
 
         return [
             'period' => 'Next 12 months',
             'columns' => [['Due', 'text'], ['Party', 'text'], ['Plan', 'text'], ['Kisti', 'text'], ['', 'text'], ['Amount', 'money']], 'rows' => $rows,
-            'tiles' => [['দিতে হবে', $pay, null, 'red'], ['পাবো', $get, null, 'green']],
+            'tiles' => [['To pay', $pay, null, 'red'], ['Receive', $get, null, 'green']],
         ];
     }
 

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * দিনের হিসাব (spec §5.11 / §7.20): the day's tiles, opening / in / out /
+ * Daily report (spec §5.11 / §7.20): the day's tiles, opening / in / out /
  * closing per money account, the checklist before closing, and close /
  * reopen (each close stores a snapshot and an archived copy; reopening
  * needs permission and the next close is a new version). Open days
@@ -79,7 +79,7 @@ class DailyReport
                 $party = $e->profile_name ?: $e->party_label;
                 $moves[$delta > 0 ? 'in' : 'out'][] = [
                     'ref' => $e->voucher_ref ?: $e->entry_number,
-                    'name' => $party ?: ($e->description ?: 'অন্যান্য'),
+                    'name' => $party ?: ($e->description ?: 'Other'),
                     'detail' => $party ? (string) $e->description : '',
                     'account' => $cashLines->pluck('account_id')->unique()->map(fn ($id) => $names[$id] ?? '')->filter()->implode(', '),
                     'amount' => abs($delta),
@@ -128,11 +128,11 @@ class DailyReport
         return [
             'date' => $date, 'rows' => $rows, 'transfer' => $transfer, 'moves' => $moves,
             'tiles' => [
-                'sales' => [$sales, "{$orders}টা অর্ডার · {$returns}টা ফেরত"],
-                'in' => [$in, 'COD ' . Bdt::money($cod) . ' · কিস্তি ' . Bdt::money($kisti)],
-                'out' => [$out, "খরচ {$kinds['expense']}টা · পেমেন্ট {$kinds['payment']}টা"],
-                'due' => [$newDue, $dueLines->pluck('journal_entry_id')->unique()->count() . 'টা বাকিতে বিক্রি'],
-                'stock' => [$stockIn === null ? null : '+' . (float) $stockIn . ' / −' . (float) $stockOut, 'মোট দাম ' . Bdt::money($stockValue)],
+                'sales' => [$sales, $orders . ' ' . \Illuminate\Support\Str::plural('order', $orders) . ' · ' . $returns . ' ' . \Illuminate\Support\Str::plural('return', $returns)],
+                'in' => [$in, 'COD ' . Bdt::money($cod) . ' · installments ' . Bdt::money($kisti)],
+                'out' => [$out, $kinds['expense'] . ' ' . \Illuminate\Support\Str::plural('expense', $kinds['expense']) . ' · ' . $kinds['payment'] . ' ' . \Illuminate\Support\Str::plural('payment', $kinds['payment'])],
+                'due' => [$newDue, ($dueN = $dueLines->pluck('journal_entry_id')->unique()->count()) . ' credit ' . \Illuminate\Support\Str::plural('sale', $dueN)],
+                'stock' => [$stockIn === null ? null : '+' . (float) $stockIn . ' / −' . (float) $stockOut, 'total value ' . Bdt::money($stockValue)],
             ],
             'checklist' => $this->checklist($date, $cash->all()),
             'closing' => $closing, 'closed' => $closing && $closing->status !== 'open',
@@ -147,25 +147,25 @@ class DailyReport
 
         $drafts = JournalEntry::whereIn('status', [JournalEntryStatus::DRAFT->value, JournalEntryStatus::SCHEDULED->value])->whereDate('entry_date', '<=', $d);
         $n = (clone $drafts)->count();
-        $out[] = $n ? ['bad', "{$n}টা এন্ট্রি এখনো পাকা (post) হয়নি (" . Bdt::money((clone $drafts)->sum('amount')) . ')', 'দেখুন', 'accounts.posting', []]
-            : ['ok', 'সব এন্ট্রি পাকা (post) হয়েছে', 'দেখুন', 'accounts.posting', []];
+        $out[] = $n ? ['bad', $n . ' ' . \Illuminate\Support\Str::plural('entry', $n) . ' not posted yet (' . Bdt::money((clone $drafts)->sum('amount')) . ')', 'View', 'accounts.posting', []]
+            : ['ok', 'All entries are posted', 'View', 'accounts.posting', []];
 
         $counts = CashCount::whereDate('count_date', $d)->get();
         $diff = $counts->whereNull('adjustment_journal_entry_id')->filter(fn ($c) => abs((float) $c->difference) >= 1);
         $out[] = match (true) {
-            $counts->isEmpty() => ['warn', 'ক্যাশের টাকা গুনে মিলানো হয়নি', 'গুনুন', 'accounts.cash-bank', []],
-            $diff->isNotEmpty() => ['warn', 'ক্যাশ গুনে ' . Bdt::money(abs((float) $diff->sum('difference'))) . ((float) $diff->sum('difference') < 0 ? ' কম' : ' বেশি') . ', এখনো হিসাবে তোলা হয়নি', 'তুলুন', 'accounts.cash-bank', []],
-            default => ['ok', 'ক্যাশের টাকা মিলেছে', 'দেখুন', 'accounts.cash-bank', []],
+            $counts->isEmpty() => ['warn', 'Cash has not been counted', 'Count', 'accounts.cash-bank', []],
+            $diff->isNotEmpty() => ['warn', 'Cash count is ' . Bdt::money(abs((float) $diff->sum('difference'))) . ((float) $diff->sum('difference') < 0 ? ' short' : ' over') . ', not recorded yet', 'Record', 'accounts.cash-bank', []],
+            default => ['ok', 'Cash matches the books', 'View', 'accounts.cash-bank', []],
         };
 
         $stale = collect($cash)->filter(fn ($a) => ($a['subtype'] ?? '') !== 'cash' && (! $a['last_reconciled_at'] || CarbonImmutable::parse($a['last_reconciled_at'])->lt($date->subDays(7))));
-        $out[] = $stale->isEmpty() ? ['ok', 'ব্যাংক / বিকাশের ব্যালেন্স মিলানো আছে', 'দেখুন', 'accounts.cash-bank', []]
-            : ['warn', $stale->pluck('name')->take(3)->implode(', ') . ' — ৭ দিনে ব্যালেন্স মিলানো হয়নি', 'মিলান', 'accounts.cash-bank', []];
+        $out[] = $stale->isEmpty() ? ['ok', 'Bank and mobile banking balances are checked', 'View', 'accounts.cash-bank', []]
+            : ['warn', $stale->pluck('name')->take(3)->implode(', ') . ': balance not checked in 7 days', 'Check', 'accounts.cash-bank', []];
 
         $limit = AccountsSettings::attachmentThreshold();
         $missing = JournalEntry::where('voucher_type', 'expense')->whereDate('entry_date', $d)->whereIn('status', [JournalEntryStatus::POSTED->value, JournalEntryStatus::DRAFT->value])
             ->when($limit > 0, fn ($q) => $q->where('amount', '>', $limit))->doesntHave('attachments')->count();
-        $out[] = $missing ? ['warn', "{$missing}টা খরচে রসিদ নেই", 'ঠিক করুন', 'accounts.expenses', []] : ['ok', 'সব খরচে রসিদ আছে', 'দেখুন', 'accounts.expenses', []];
+        $out[] = $missing ? ['warn', $missing . ($missing === 1 ? ' expense has' : ' expenses have') . ' no receipt', 'Fix', 'accounts.expenses', []] : ['ok', 'All expenses have receipts', 'View', 'accounts.expenses', []];
 
         return $out;
     }
@@ -174,8 +174,8 @@ class DailyReport
     {
         $t = $data['tiles'];
 
-        return 'দিনের হিসাব ' . $data['date']->format('d M') . ': বিক্রি ' . Bdt::money($t['sales'][0]) . ', আসলো ' . Bdt::money($t['in'][0])
-            . ', গেলো ' . Bdt::money($t['out'][0]) . ', cash+bank ' . Bdt::money($data['rows']->sum('close')) . ' — ' . AccountsSettings::businessName();
+        return 'Daily report ' . $data['date']->format('d M') . ': sales ' . Bdt::money($t['sales'][0]) . ', in ' . Bdt::money($t['in'][0])
+            . ', out ' . Bdt::money($t['out'][0]) . ', cash+bank ' . Bdt::money($data['rows']->sum('close')) . ' — ' . AccountsSettings::businessName();
     }
 
     public function close(CarbonImmutable $date, ?string $note, bool $auto = false): DayClosing

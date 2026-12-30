@@ -53,7 +53,7 @@ class ReportController extends Controller
 
             return view('accounts.reports.daily-print', [
                 'data' => $data, 'note' => $data['closing']?->note, 'version' => $data['closing']?->version ?? 1, 'auto' => false,
-                'status' => ($data['closed'] ? 'দিন বন্ধ করা হয়েছে' : 'দিন এখনো খোলা') . ' · Printed',
+                'status' => ($data['closed'] ? 'Day closed' : 'Day still open') . ' · Printed',
                 'autoprint' => $request->boolean('autoprint', true),
             ]);
         }
@@ -110,20 +110,20 @@ class ReportController extends Controller
     {
         $t = $d['tiles'];
         $lines = [
-            ['দিনের হিসাব', $d['date']->format('d M Y'), AccountsSettings::businessName()],
+            ['Daily report', $d['date']->format('d M Y'), AccountsSettings::businessName()],
             [],
-            ['দিনের শুরুতে ছিল', round($d['rows']->sum('open'), 2)],
-            ['টাকা আসলো', round($t['in'][0], 2)],
-            ['টাকা গেলো', round($t['out'][0], 2)],
-            ['দিন শেষে আছে', round($d['rows']->sum('close'), 2)],
-            ['বিক্রি', round($t['sales'][0], 2), $t['sales'][1]],
-            ['নতুন বাকি', round($t['due'][0], 2), $t['due'][1]],
+            ['Opening balance', round($d['rows']->sum('open'), 2)],
+            ['Money in', round($t['in'][0], 2)],
+            ['Money out', round($t['out'][0], 2)],
+            ['Closing balance', round($d['rows']->sum('close'), 2)],
+            ['Sales', round($t['sales'][0], 2), $t['sales'][1]],
+            ['New credit sales', round($t['due'][0], 2), $t['due'][1]],
             [],
-            ['কোথায় কত টাকা', 'শুরুতে', 'ঢুকলো', 'বের হলো', 'দিন শেষে'],
+            ['Account', 'Opening', 'In', 'Out', 'Closing'],
             ...$d['rows']->map(fn ($r) => [$r['name'], $r['open'], round($r['in'], 2), round($r['out'], 2), $r['close']])->all(),
         ];
-        foreach (['in' => 'টাকা আসলো', 'out' => 'টাকা গেলো'] as $k => $title) {
-            array_push($lines, [], [$title, 'বিবরণ', 'ভাউচার', 'কোথায়', 'টাকা']);
+        foreach (['in' => 'Money in', 'out' => 'Money out'] as $k => $title) {
+            array_push($lines, [], [$title, 'Details', 'Voucher', 'Account', 'Amount']);
             foreach ($d['moves'][$k] as $m) {
                 $lines[] = [$m['name'], $m['detail'], $m['ref'], $m['account'], $m['amount']];
             }
