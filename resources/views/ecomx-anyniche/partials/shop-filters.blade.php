@@ -53,6 +53,7 @@
             @forelse($allBrands as $b)
                 <label class="jtc-filters__check">
                     <input type="checkbox" @checked(in_array($b['name'], $brands)) wire:click="toggleBrand('{{ $b['name'] }}')">
+                    @if($b['logo'])<img src="{{ $b['logo'] }}" alt="" loading="lazy" onerror="this.remove()" style="width:24px;height:24px;object-fit:contain;flex:none">@endif
                     {{ $b['name'] }} <span>({{ $b['count'] }})</span>
                 </label>
             @empty

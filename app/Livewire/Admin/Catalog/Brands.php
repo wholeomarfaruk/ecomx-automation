@@ -216,6 +216,7 @@ class Brands extends Component
     public function render(): mixed
     {
         $brands = Brand::query()
+            ->with('logoImage.items', 'coverImage.items')
             ->when($this->search, fn($q) => $q->where(fn($s) => $s
                 ->where('name', 'like', "%{$this->search}%")
                 ->orWhere('slug', 'like', "%{$this->search}%")

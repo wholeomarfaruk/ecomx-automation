@@ -58,9 +58,10 @@ class Shop extends Component
             ->all();
 
         $this->allBrands = Brand::active()
+            ->with('logoImage.items', 'coverImage.items')
             ->withCount('products')
             ->get()
-            ->map(fn (Brand $b) => ['id' => $b->id, 'name' => $b->name, 'count' => $b->products_count])
+            ->map(fn (Brand $b) => ['id' => $b->id, 'name' => $b->name, 'logo' => $b->logoUrl(), 'count' => $b->products_count])
             ->all();
 
         $sizeAttribute = Attribute::where('name', 'Size')->first();

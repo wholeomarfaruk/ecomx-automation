@@ -41,6 +41,18 @@ class Brand extends Model
         return $this->belongsTo(File::class, 'meta_image_id');
     }
 
+    /** Logo URL, else the cover's; null when neither has a file. Eager load logoImage.items and coverImage.items on lists. */
+    public function logoUrl(): ?string
+    {
+        foreach ([$this->logoImage, $this->coverImage] as $file) {
+            if ($path = $file?->items->firstWhere('type', 'original')?->path) {
+                return asset('storage/' . $path);
+            }
+        }
+
+        return null;
+    }
+
     public function products(): HasMany
     {
         return $this->hasMany(Product::class, 'brand_id');
