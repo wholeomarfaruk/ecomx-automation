@@ -231,3 +231,106 @@
         gap: 16px 12px;
     }
 }
+
+// Brands section: logo tiles, as a grid or a scrolling row. Logos are muted
+// until hover on devices that can hover.
+.brand-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 16px;
+}
+
+@include narrow {
+    .brand-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@include mobile {
+    .brand-grid {
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+        gap: 10px;
+    }
+}
+
+.brand-row {
+    gap: 16px;
+
+    .brand-tile {
+        width: clamp(128px, 15vw, 196px);
+    }
+}
+
+.brand-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    min-height: 136px;
+    padding: 18px 14px 14px;
+    border: 1px solid rgba(var(--pri-rgb), .08);
+    border-radius: $radius;
+    background: #fff;
+    color: var(--pri);
+    text-align: center;
+    transition: border-color .25s, box-shadow .25s, transform .25s;
+}
+
+a.brand-tile:hover,
+a.brand-tile:focus-visible {
+    border-color: var(--ac);
+    box-shadow: 0 10px 26px rgba(var(--pri-rgb), .08);
+    transform: translateY(-2px);
+}
+
+.brand-tile__logo {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    font-family: $font-head;
+    font-size: clamp(16px, 1.5vw, 21px);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.brand-tile__logo img {
+    max-width: 100%;
+    height: 56px;
+    object-fit: contain;
+    transition: filter .3s, opacity .3s;
+}
+
+@media (hover: hover) {
+    .brand-tile__logo img {
+        filter: grayscale(1);
+        opacity: .75;
+    }
+
+    .brand-tile:hover .brand-tile__logo img,
+    .brand-tile:focus-visible .brand-tile__logo img {
+        filter: none;
+        opacity: 1;
+    }
+}
+
+.brand-tile__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.brand-tile__name {
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.brand-tile__count {
+    font-size: 11px;
+    color: rgba(var(--pri-rgb), .6);
+}

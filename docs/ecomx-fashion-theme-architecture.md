@@ -358,7 +358,7 @@ app/Livewire/Admin/Frontend/
 app/Livewire/EcomxFashion/**/*.php
   Home, Shop, Category, Product, Reviews, Track, Checkout, CartManager, WishlistDrawer,
   SearchModal, AuthModal, ProductGalleryBuyBox, ProductRelatedCarousel, ProductReviewsSlider,
-  EditCartItemVariant, Sections/{Hero,Marquee,Categories,FlashSale,PromoStrip,Trending,ShopByStyle,Reviews,Instagram,WhyFaq}
+  EditCartItemVariant, Sections/{Hero,Marquee,Categories,FlashSale,PromoStrip,Trending,ShopByStyle,Brands,Reviews,Instagram,WhyFaq}
 
 config/ecomx-fashion.php, config/frontend-engine.php
 

@@ -32,6 +32,7 @@ class ProductGalleryBuyBox extends Component
         'desc' => '',
         'shortDesc' => '',
         'sizeGuide' => '',
+        'brand' => null,
     ];
 
     public array $media = [];
@@ -86,6 +87,11 @@ class ProductGalleryBuyBox extends Component
             'desc' => $p->description ?: '',
             'shortDesc' => $p->short_description ?: '',
             'sizeGuide' => $p->size_guide ?: '',
+            'brand' => $p->brand?->status === 'active' ? [
+                'name' => $p->brand->name,
+                'logo' => $p->brand->logoUrl(),
+                'url' => route('ecomx-fashion.shop', ['brand' => [$p->brand->slug]]),
+            ] : null,
         ];
 
         $this->media = $this->buildMedia($p);

@@ -10,8 +10,8 @@
 
             <button type="button" class="btn btn--outline btn--pill filters-toggle" style="padding:11px 18px" @click="sheet=true">
                 ⚙ Filters
-                @if(count($cats) || count($sizes) || count($offers) || $q !== '')
-                    <span class="filters-toggle__count">{{ count($cats) + count($sizes) + count($offers) + ($q !== '' ? 1 : 0) }}</span>
+                @if(count($cats) || count($brands) || count($sizes) || count($offers) || $q !== '')
+                    <span class="filters-toggle__count">{{ count($cats) + count($brands) + count($sizes) + count($offers) + ($q !== '' ? 1 : 0) }}</span>
                 @endif
             </button>
             <div style="display:flex;align-items:center;gap:8px;border:1px solid rgba(var(--pri-rgb),.15);background:#fff;border-radius:999px;padding:6px 8px 6px 16px">
@@ -48,6 +48,16 @@
                                     </button>
                                 @endforeach
                             </div>
+                            @if(count($allBrands))
+                                <div style="display:flex;flex-direction:column;gap:12px">
+                                    <span class="kicker" style="color:rgba(var(--pri-rgb),.45)">Brand</span>
+                                    @foreach($allBrands as $slug => $name)
+                                        <button type="button" class="filter-check" wire:click="toggleBrand({{ Js::from($slug) }})">
+                                            <span style="display:flex;align-items:center;gap:10px"><span class="filter-box {{ in_array($slug,$brands)?'is-on':'' }}">{{ in_array($slug,$brands)?'✓':'' }}</span>{{ $name }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @endif
                             <div style="display:flex;flex-direction:column;gap:12px">
                                 <span class="kicker" style="color:rgba(var(--pri-rgb),.45)">Offers</span>
                                 @foreach($allOffers as $key => $label)
@@ -96,6 +106,16 @@
                     </button>
                 @endforeach
             </div>
+            @if(count($allBrands))
+                <div style="display:flex;flex-direction:column;gap:12px">
+                    <span class="kicker" style="color:rgba(var(--pri-rgb),.45)">Brand</span>
+                    @foreach($allBrands as $slug => $name)
+                        <button type="button" class="filter-check" wire:click="toggleBrand({{ Js::from($slug) }})">
+                            <span style="display:flex;align-items:center;gap:10px"><span class="filter-box {{ in_array($slug,$brands)?'is-on':'' }}">{{ in_array($slug,$brands)?'✓':'' }}</span>{{ $name }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
             <div style="display:flex;flex-direction:column;gap:12px">
                 <span class="kicker" style="color:rgba(var(--pri-rgb),.45)">Offers</span>
                 @foreach($allOffers as $key => $label)
@@ -122,14 +142,15 @@
         </aside>
 
         <div>
-            @if(count($cats) || count($sizes) || count($offers))
+            @if(count($cats) || count($brands) || count($sizes) || count($offers))
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px">
                     @foreach($cats as $c)<button class="chip" wire:click="toggleCat('{{ $c }}')">{{ $c }} ✕</button>@endforeach
+                    @foreach($brands as $b)<button class="chip" wire:click="toggleBrand({{ Js::from($b) }})">{{ $allBrands[$b] ?? $b }} ✕</button>@endforeach
                     @foreach($sizes as $z)<button class="chip" wire:click="toggleSize('{{ $z }}')">Size {{ $z }} ✕</button>@endforeach
                     @foreach($offers as $o)<button class="chip" wire:click="toggleOffer('{{ $o }}')">{{ $allOffers[$o] ?? $o }} ✕</button>@endforeach
                 </div>
             @endif
-            <div wire:loading.remove wire:target="toggleCat,toggleSize,toggleOffer,clearAll,sort,maxPrice,q">
+            <div wire:loading.remove wire:target="toggleCat,toggleBrand,toggleSize,toggleOffer,clearAll,sort,maxPrice,q">
                 @if(count($items))
                     <div class="grid-auto">
                         @foreach($items as $p)<x-product-card :product="$p" wire:key="p-{{ $p['id'] }}" />@endforeach
@@ -153,7 +174,7 @@
                 @endif
             </div>
 
-            <div wire:loading wire:target="toggleCat,toggleSize,toggleOffer,clearAll,sort,maxPrice,q" class="grid-auto">
+            <div wire:loading wire:target="toggleCat,toggleBrand,toggleSize,toggleOffer,clearAll,sort,maxPrice,q" class="grid-auto">
                 @foreach(range(1, 8) as $skeletonIndex)
                     <div class="skel" style="aspect-ratio:3/4;border-radius:var(--radius)"></div>
                 @endforeach

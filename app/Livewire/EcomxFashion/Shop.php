@@ -3,6 +3,7 @@
 namespace App\Livewire\EcomxFashion;
 
 use App\Livewire\Concerns\TogglesWishlist;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Attribute;
 use App\Models\Product;
@@ -19,6 +20,8 @@ class Shop extends Component
     protected const PER_PAGE = 24;
 
     #[Url(as: 'cat')] public array $cats = [];
+    /** Brand slugs. */
+    #[Url(as: 'brand')] public array $brands = [];
     #[Url(as: 'size')] public array $sizes = [];
     #[Url(as: 'offer')] public array $offers = [];
     #[Url(as: 'price')] public int $maxPrice = self::DEFAULT_MAX_PRICE;
@@ -28,6 +31,8 @@ class Shop extends Component
     public int $perPage = self::PER_PAGE;
 
     public array $allCats = [];
+    /** slug => name */
+    public array $allBrands = [];
     public array $allSizes = [];
     public array $allOffers = ['flash_sale' => 'Flash Sale'];
 
@@ -41,6 +46,12 @@ class Shop extends Component
             ->pluck('name')
             ->all();
 
+        $this->allBrands = Brand::active()
+            ->whereHas('products', fn ($q) => $q->where('status', 'active'))
+            ->pluck('name', 'slug')
+            ->all();
+        $this->brands = array_values(array_filter($this->brands, fn ($b) => is_string($b) && isset($this->allBrands[$b])));
+
         $sizeAttribute = Attribute::where('name', 'Size')->first();
         $this->allSizes = $sizeAttribute
             ? $sizeAttribute->values()->orderBy('sort_order')->pluck('value')->unique()->values()->all()
@@ -49,7 +60,7 @@ class Shop extends Component
 
     public function updating($property): void
     {
-        if (in_array($property, ['cats', 'sizes', 'offers', 'maxPrice', 'sort', 'q'], true)) {
+        if (in_array($property, ['cats', 'brands', 'sizes', 'offers', 'maxPrice', 'sort', 'q'], true)) {
             $this->perPage = static::PER_PAGE;
         }
     }
@@ -57,6 +68,16 @@ class Shop extends Component
     public function toggleCat(string $c): void
     {
         $this->cats = in_array($c, $this->cats) ? array_values(array_diff($this->cats, [$c])) : [...$this->cats, $c];
+        $this->perPage = static::PER_PAGE;
+    }
+
+    public function toggleBrand(string $b): void
+    {
+        if (! isset($this->allBrands[$b])) {
+            return;
+        }
+
+        $this->brands = in_array($b, $this->brands) ? array_values(array_diff($this->brands, [$b])) : [...$this->brands, $b];
         $this->perPage = static::PER_PAGE;
     }
 
@@ -78,7 +99,7 @@ class Shop extends Component
 
     public function clearAll(): void
     {
-        $this->reset('cats', 'sizes', 'offers', 'q');
+        $this->reset('cats', 'brands', 'sizes', 'offers', 'q');
         $this->maxPrice = static::DEFAULT_MAX_PRICE;
         $this->perPage = static::PER_PAGE;
     }
@@ -94,6 +115,10 @@ class Shop extends Component
             ->when(! empty($this->cats), fn ($q) => $q->whereHas(
                 'categories',
                 fn ($c) => $c->whereIn('name', $this->cats)
+            ))
+            ->when(! empty($this->brands), fn ($q) => $q->whereHas(
+                'brand',
+                fn ($b) => $b->whereIn('slug', $this->brands)
             ))
             ->when(! empty($this->sizes), fn ($q) => $q->whereHas(
                 'variants',

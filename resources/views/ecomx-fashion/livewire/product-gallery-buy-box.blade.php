@@ -32,7 +32,19 @@
     {{-- INFO --}}
     <div class="pdp__info">
         <div>
-            <p class="kicker">{{ $product['cat'] }} · Autumn 2026</p>
+            <div class="pdp-brandrow">
+                <p class="kicker">{{ $product['cat'] }} · Autumn 2026</p>
+                @if(! empty($product['brand'])) {{-- pages opened before this field existed don't have it --}}
+                    <a href="{{ $product['brand']['url'] }}" class="pdp-brand" title="{{ $product['brand']['name'] }}">
+                        @if($product['brand']['logo'])
+                            {{-- A missing file falls back to the name --}}
+                            <img src="{{ $product['brand']['logo'] }}" alt="{{ $product['brand']['name'] }}" onerror="this.replaceWith(this.alt)">
+                        @else
+                            {{ $product['brand']['name'] }}
+                        @endif
+                    </a>
+                @endif
+            </div>
             <h1 style="font-size:clamp(28px,3vw,40px);margin-bottom:10px">{{ $product['name'] }}</h1>
             @if($this->currentComparePrice !== null)
                 <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">

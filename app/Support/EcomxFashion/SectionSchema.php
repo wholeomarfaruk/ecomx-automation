@@ -92,6 +92,19 @@ class SectionSchema
                 ['key' => 'categoryId', 'label' => 'Source category (empty = all products)', 'type' => 'category_select'],
                 ['key' => 'buttonLabel', 'label' => 'Button label', 'type' => 'text', 'placeholder' => 'Browse All Products'],
             ],
+            'brands' => [
+                ['key' => 'kicker', 'label' => 'Kicker text', 'type' => 'text', 'placeholder' => 'Our brands'],
+                ['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'placeholder' => 'Shop by brand'],
+                ['key' => 'source', 'label' => 'Which brands (only active brands with active products show)', 'type' => 'select', 'default' => 'all', 'rules' => ['required', 'in:all,featured'], 'options' => [
+                    'all' => 'All brands',
+                    'featured' => 'Featured brands only (starred in Catalog > Brands)',
+                ]],
+                ['key' => 'layout', 'label' => 'Layout', 'type' => 'select', 'default' => 'grid', 'rules' => ['required', 'in:grid,slider'], 'options' => [
+                    'grid' => 'Grid',
+                    'slider' => 'Slider — one scrolling row',
+                ]],
+                ['key' => 'limit', 'label' => 'Maximum brands', 'type' => 'number', 'default' => 12, 'min' => 1, 'max' => 60, 'rules' => ['required', 'integer', 'min:1', 'max:60']],
+            ],
             'reviews' => [
                 ['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'placeholder' => 'Loved by our customers'],
                 ['key' => 'linkLabel', 'label' => 'Link label', 'type' => 'text', 'placeholder' => 'Read all reviews →'],
