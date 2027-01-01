@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Media\ThumbnailService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use App\Models\File;
 use App\Models\FileItem;
 
@@ -24,7 +25,16 @@ public function storeAdmin(Request $request)
     // Get FilePond chunk info
     $chunkIndex = (int) $request->input('filepond', 0); // current chunk index
     $totalChunks = (int) $request->input('filepond-total-chunks', 1); // total chunks
-    $fileName = $request->input('filepond-file-name', $upload->getClientOriginalName());
+    $fileName = basename(str_replace('\\', '/', (string) $request->input('filepond-file-name', $upload->getClientOriginalName())));
+
+    // Only images, videos and documents: these files land in the public folder,
+    // so a script (.php, .html, .svg ...) must never be stored there.
+    $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+    $type = Type::fromExtension($extension);
+
+    if ($type === null) {
+        return response('This file type is not allowed', 422);
+    }
 
     // Temporary folder for chunks
     $tempDir = storage_path('app/public/uploads/tmp/' . md5($fileName));
@@ -42,7 +52,8 @@ public function storeAdmin(Request $request)
     }
 
     // All chunks uploaded → merge into final file
-    $finalName = uniqid() . '-' . $fileName;
+    // Slugged so a name like "x.php.jpg" keeps only its checked extension
+    $finalName = uniqid() . '-' . Str::limit(Str::slug(pathinfo($fileName, PATHINFO_FILENAME)) ?: 'file', 100, '') . '.' . $extension;
     $finalPath = 'uploads/' . $finalName;
     $finalFullPath = storage_path('app/public/' . $finalPath);
 
@@ -66,8 +77,8 @@ public function storeAdmin(Request $request)
     // Save DB records
     $file = File::create([
         'name' => $fileName,
-        'type' => Type::fromExtension($upload->getClientOriginalExtension()),
-        'extension' => $upload->getClientOriginalExtension(),
+        'type' => $type,
+        'extension' => $extension,
     ]);
 
 
@@ -78,7 +89,7 @@ public function storeAdmin(Request $request)
         'path' => $finalPath,
     ]);
 
-    if (Type::fromExtension($upload->getClientOriginalExtension()) === Type::IMAGE) {
+    if ($type === Type::IMAGE) {
         app(ThumbnailService::class)->generate($file);
     }
 

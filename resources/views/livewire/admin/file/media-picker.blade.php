@@ -328,11 +328,13 @@
                     allowMultiple: true,
                     allowReorder: true,
                     imagePreviewMaxHeight: 150,
+                    labelFileProcessingError: (error) => error.code === 422 ? error.body : 'Error during upload',
                     server: {
                         process: {
                             url: '/admin/upload',
                             method: 'POST',
                             headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                            onerror: (response) => response,
                         },
                         revert: {
                             url: '/admin/upload/revert',

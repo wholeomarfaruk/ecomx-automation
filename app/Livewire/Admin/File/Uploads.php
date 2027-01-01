@@ -109,7 +109,6 @@ class Uploads extends Component
 
     public function fileUploaded(): void
     {
-        $this->showUploadPanel = false;
         $this->resetPage();
     }
 

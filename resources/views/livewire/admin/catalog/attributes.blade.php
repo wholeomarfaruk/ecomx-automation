@@ -230,8 +230,8 @@
 
     {{-- Values Manager Modal --}}
     <div x-cloak x-data="{ open: @entangle('valuesModal') }" x-show="open" x-transition
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog">
-        <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col" @click.outside="open = false">
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" @click.self="open = false">
+        <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
 
             <div class="flex items-center gap-3 px-6 py-4 border-b border-gray-100 shrink-0">
                 <div class="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center shrink-0">

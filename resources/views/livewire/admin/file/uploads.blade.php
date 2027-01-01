@@ -47,7 +47,7 @@
 
                 {{-- Upload button --}}
                 <button
-                    wire:click="$toggle('showUploadPanel')"
+                    type="button" x-on:click="$wire.showUploadPanel = !$wire.showUploadPanel"
                     class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -62,7 +62,7 @@
         <div x-show="$wire.showUploadPanel" x-transition class="border-b border-gray-200 px-5 py-4 bg-gray-50">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="text-sm font-medium text-gray-700">Upload New Files</h3>
-                <button wire:click="$set('showUploadPanel', false)" class="text-gray-400 hover:text-gray-600">
+                <button type="button" x-on:click="$wire.showUploadPanel = false" class="text-gray-400 hover:text-gray-600">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                     </svg>
@@ -100,7 +100,7 @@
                     </p>
                     @if(!$search && !$filterType)
                         <button
-                            wire:click="$set('showUploadPanel', true)"
+                            type="button" x-on:click="$wire.showUploadPanel = true"
                             class="mt-4 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition"
                         >
                             Upload Files
@@ -337,11 +337,9 @@
 
             init() {
                 this.$watch('$wire.showUploadPanel', (val) => {
+                    // Hiding the panel keeps the pond alive, so uploads carry on
+                    // in the background and are still there when it reopens.
                     if (val) this.$nextTick(() => this.initPond());
-                    else if (this.pond) {
-                        this.pond.destroy();
-                        this.pond = null;
-                    }
                 });
             },
 
@@ -352,11 +350,13 @@
                 this.pond = FilePond.create(input, {
                     allowMultiple: true,
                     imagePreviewMaxHeight: 150,
+                    labelFileProcessingError: (error) => error.code === 422 ? error.body : 'Error during upload',
                     server: {
                         process: {
                             url: '/admin/upload',
                             method: 'POST',
                             headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                            onerror: (response) => response,
                         },
                         revert: {
                             url: '/admin/upload/revert',
@@ -366,6 +366,12 @@
                     },
                     onprocessfile: (error) => {
                         if (!error) Livewire.dispatch('fileUploaded');
+                    },
+                    // Every file is done: close, and clear the list for next time
+                    // (revert: false keeps the uploaded files on the server).
+                    onprocessfiles: () => {
+                        this.$wire.showUploadPanel = false;
+                        this.pond.removeFiles({ revert: false });
                     },
                 });
             },
